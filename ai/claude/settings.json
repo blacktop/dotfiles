@@ -4,6 +4,7 @@
   "enableAllProjectMcpServers": false,
   "tui": "fullscreen",
   "skipAutoPermissionPrompt": true,
+  "idleCompaction": false,
   "autoMode": {
     "hard_deny": [
       "$defaults",
