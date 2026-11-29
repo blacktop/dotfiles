@@ -1,7 +1,8 @@
 #!/bin/sh
 # Install the launcher from rexurrect v0.3.3 (ca7cbd84) plus the Codex grant for a
 # linked worktree's Git directories and the dedicated GitHub token for Codex. It
-# names the pane by REX_BLOCK alone, which needs a rexurrect newer than v0.3.6.
+# names the pane by REX_BLOCK alone, which needs a rexurrect newer than v0.3.6,
+# and accepts the agy host from rexurrect 0c58b92.
 set -eu
 script_dir=$(CDPATH='' cd -- "$(dirname "$0")" && pwd)
 destination_root=${1:-$HOME}
@@ -27,6 +28,8 @@ if ! { [ -x "$target" ] && cmp -s "$source" "$target"; }; then
 		287cedf7ca2bf0f120fb2bd5d042ddf92401e415fdf978e2cee12407749e904d) ;;
 		# This repository's launcher before it named the pane by REX_BLOCK alone.
 		4961822256ce5b47196f1b6661a2e69f880f4a1d50aa1910589ab61ba7267168) ;;
+		# This repository's launcher before it accepted agy.
+		1c0f9a5c13aea7f57c96cf4e1541d669fe1139fb06bdf632229d3fc028cd81cf) ;;
 		*)
 			printf 'Kept custom rexurrect-launch file: %s\n' "$target" >&2
 			exit 1

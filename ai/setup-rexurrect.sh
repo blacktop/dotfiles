@@ -101,3 +101,31 @@ for variant in codex codex-team codex-api; do
 		die "$variant: compatible plugin 0.2.0 or newer is not enabled"
 	printf '%s: rexurrect plugin installed and enabled\n' "$variant"
 done
+
+# agy installs a plugin by copying a directory, so it takes the plugin from the
+# rexurrect checkout beside dotfiles and reinstalls whenever its copy differs.
+# The agy package first ships in plugin 0.3.0, and rexurrect 0.3.8 rejects
+# --host agy, so an older checkout or CLI skips agy instead.
+if command -v agy >/dev/null 2>&1; then
+	agy_source=${REXURRECT_CHECKOUT:-$script_dir/../../rex-resurrect}/plugins/rexurrect
+	enabled='any(.[]; .name == "rexurrect" and .enabled == true)'
+	if ! printf '%s\n' "$set_help" | grep -Eq 'agent type:.*[ ,]agy([ ,]|$)'; then
+		printf 'agy: this rexurrect cannot resume agy; update rexurrect, then rerun %s.\n' "$0" >&2
+	elif [ ! -f "$agy_source/.antigravity-plugin/plugin.json" ]; then
+		printf 'agy: no rexurrect agy plugin in %s; update that checkout or set REXURRECT_CHECKOUT.\n' \
+			"$agy_source" >&2
+	else
+		agy_plugins=$(env HOME="$destination_root" agy plugin list --json)
+		agy_target=$(printf '%s' "$agy_plugins" | jq -r 'first(.[] | select(.name == "rexurrect") | .path) // empty')
+		if [ -z "$agy_target" ] || ! diff -rq "$agy_source" "$agy_target" >/dev/null 2>&1; then
+			env HOME="$destination_root" agy plugin install "$agy_source"
+			agy_plugins=$(env HOME="$destination_root" agy plugin list --json)
+		fi
+		if ! printf '%s' "$agy_plugins" | jq -e "$enabled" >/dev/null; then
+			env HOME="$destination_root" agy plugin enable rexurrect
+			agy_plugins=$(env HOME="$destination_root" agy plugin list --json)
+		fi
+		printf '%s' "$agy_plugins" | jq -e "$enabled" >/dev/null || die 'agy: rexurrect plugin is not enabled'
+		printf 'agy: rexurrect plugin installed and enabled\n'
+	fi
+fi

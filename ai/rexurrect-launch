@@ -1,7 +1,7 @@
 #!/bin/sh
 # rexurrect-launch HOST COMMAND [ARGUMENTS...]
 #
-# Runs codex, claude, or omp (HOST) under the command name you typed (COMMAND)
+# Runs codex, claude, omp, or agy (HOST) under the command name you typed (COMMAND)
 # so the rexurrect plugin can register the conversation against this Rex pane
 # and clear it again when the agent exits. The behaviour is documented in the
 # plugin README; the summary is: ownership markers RR_HOST, RR_HARNESS, and the
@@ -11,7 +11,7 @@
 set -eu
 
 rr_usage() {
-	printf 'usage: rexurrect-launch codex|claude|omp COMMAND [ARGUMENTS...]\n' >&2
+	printf 'usage: rexurrect-launch codex|claude|omp|agy COMMAND [ARGUMENTS...]\n' >&2
 	exit 2
 }
 
@@ -23,6 +23,7 @@ case "$rr_host" in
 codex) rr_agent=${REXURRECT_CODEX:-codex} ;;
 claude) rr_agent=${REXURRECT_CLAUDE:-claude} ;;
 omp) rr_agent=${REXURRECT_OMP:-omp} ;;
+agy) rr_agent=${REXURRECT_AGY:-agy} ;;
 *) rr_usage ;;
 esac
 [ -n "$rr_command" ] || rr_usage
@@ -104,12 +105,14 @@ if [ "$rr_host" = codex ]; then
 fi
 
 # Any preset marker means a launcher or an agent session is above us;
-# Claude and Codex tool shells carry CLAUDECODE or CODEX_THREAD_ID even when the
-# markers were filtered out. Those launches, launches outside a Rex pane, and
-# the Codex subcommands that exist to talk to the shared daemon run plainly
-# with blank markers, so hooks leave the enclosing pane's receipt alone.
+# Claude, Codex and agy tool shells carry CLAUDECODE, CODEX_THREAD_ID or
+# ANTIGRAVITY_CONVERSATION_ID even when the markers were filtered out. Those
+# launches, launches outside a Rex pane, and the Codex subcommands that exist
+# to talk to the shared daemon run plainly with blank markers, so hooks leave
+# the enclosing pane's receipt alone.
 rr_plain=0
-[ -z "${RR_HARNESS+set}${RR_HOST+set}${RR_LAUNCHER_PID+set}${CLAUDECODE:-}${CODEX_THREAD_ID:-}" ] || rr_plain=1
+[ -z "${RR_HARNESS+set}${RR_HOST+set}${RR_LAUNCHER_PID+set}" ] || rr_plain=1
+[ -z "${CLAUDECODE:-}${CODEX_THREAD_ID:-}${ANTIGRAVITY_CONVERSATION_ID:-}" ] || rr_plain=1
 [ -n "${REX_BLOCK:-}" ] || rr_plain=1
 if [ "$rr_host" = codex ]; then
 	case "$(rr_subcommand "$@")" in
@@ -140,7 +143,9 @@ fi
 
 # Hook payloads omit the effort, and Claude's may omit the model, so record
 # the launch arguments as defaults. Claude uses --model/--effort; Codex uses
-# -m/--model and -c model_reasoning_effort=VALUE. The omp extension ignores both.
+# -m/--model and -c model_reasoning_effort=VALUE. The omp extension ignores both;
+# the agy hook takes only a missing model from here, because its model IDs name
+# the effort.
 rr_model=${RR_MODEL:-}
 rr_effort=${RR_EFFORT:-}
 rr_pending=

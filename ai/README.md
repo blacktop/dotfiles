@@ -113,6 +113,14 @@ event for an approval prompt, so `notify-attention.sh` does not run for it;
 `notifications` covers that case without speech. The guard hooks and the
 dedicated GitHub token that Claude and Codex get do not apply to `agy`.
 
+The `agy` fish function runs agy through `rexurrect-launch`, so the Rex pane
+owns the conversation and rexurrect can resume it after a restart.
+`ai/setup-rexurrect.sh` installs the rexurrect plugin into agy once the
+installed `rexurrect` accepts `--host agy`. agy installs a plugin by copying a
+folder, so the script copies `plugins/rexurrect` from the rexurrect checkout
+beside dotfiles (`../rex-resurrect`, or `$REXURRECT_CHECKOUT`) and installs it
+again whenever agy's copy differs from it.
+
 # Agent permissions
 
 The filesystem sandbox limits writes and access to credential stores. Network

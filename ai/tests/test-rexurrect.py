@@ -32,6 +32,7 @@ if name == "jq":
 entry = {"program": name, "args": args}
 if name in ("claude", "codex"):
     entry["route"] = os.environ.get("CLAUDE_CONFIG_DIR" if name == "claude" else "CODEX_HOME", "")
+if name in ("claude", "codex", "agy"):
     entry["harness"] = os.environ.get("RR_HARNESS", "")
     entry["host"] = os.environ.get("RR_HOST", "")
     entry["launcher_pid"] = bool(os.environ.get("RR_LAUNCHER_PID", ""))
@@ -44,7 +45,7 @@ sys.exit(int(os.environ.get("RR_TEST_CLEAR_STATUS" if name == "rexurrect" else "
 
 DRIVER = """function _claude_patch_ctf
 end
-for name in codex codex-team codex-api claude claude-ddb claude-team
+for name in codex codex-team codex-api claude claude-ddb claude-team agy
     source "$RR_TEST_ROOT/fish/functions/$name.fish"
 end
 set -l rr_command $argv[1]
@@ -69,7 +70,7 @@ class RexReceiptTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.bin = self.scratch / ".local/bin"
         self.assertTrue((self.bin / "rexurrect-launch").is_file())
-        for name in ("security", "jq", "rexurrect", "claude", "codex"):
+        for name in ("security", "jq", "rexurrect", "claude", "codex", "agy"):
             binary = self.bin / name
             binary.write_text(STUB)
             binary.chmod(0o755)
@@ -200,6 +201,31 @@ class RexReceiptTests(unittest.TestCase):
                         ],
                     )
 
+    def test_agy_fresh_and_resume_own_the_pane(self):
+        for args, model in (
+            ([], ""),
+            # The line rexurrect replays after a restart; the model ID names the effort.
+            (["--conversation", UUID, "--model", "gemini-4-neon-high"], "gemini-4-neon-high"),
+        ):
+            with self.subTest(args=args):
+                result, calls = self.launch("agy", *args, changes={"RR_TEST_AGENT_STATUS": "7"})
+                self.assertEqual(result.returncode, 7, result.stderr)
+                self.assertEqual(
+                    calls,
+                    [
+                        {
+                            "program": "agy",
+                            "host": "agy",
+                            "launcher_pid": True,
+                            "args": args,
+                            "harness": "agy",
+                            "model": model,
+                            "effort": "",
+                        },
+                        self.cleared("agy"),
+                    ],
+                )
+
     def test_codex_in_a_linked_worktree_can_write_its_git_metadata(self):
         repo = (self.scratch / "repo").resolve()
         lane = (self.scratch / "lane").resolve()
@@ -267,10 +293,12 @@ class RexReceiptTests(unittest.TestCase):
                 self.assertIn(reason, result.stderr)
 
     def test_nested_and_conflicting_launches_do_not_claim_receipts(self):
-        for harness in ("claude", "claude-ddb", "claude-team", "codex", "codex-team"):
+        for harness in ("claude", "claude-ddb", "claude-team", "codex", "codex-team", "agy"):
             for changes in (
                 {"CLAUDECODE": "1"},
                 {"CODEX_THREAD_ID": UUID},
+                # agy sets this in its tool shells.
+                {"ANTIGRAVITY_CONVERSATION_ID": UUID},
                 {"RR_HOST": ""},
                 {"RR_HARNESS": ""},
                 {"RR_HOST": "claude"},
@@ -354,7 +382,11 @@ class RexReceiptTests(unittest.TestCase):
         plain_file = self.scratch / "not-executable"
         plain_file.write_text(STUB)
         plain_file.chmod(0o644)
-        for variable, harness in (("REXURRECT_CLAUDE", "claude"), ("REXURRECT_CODEX", "codex-team")):
+        for variable, harness in (
+            ("REXURRECT_CLAUDE", "claude"),
+            ("REXURRECT_CODEX", "codex-team"),
+            ("REXURRECT_AGY", "agy"),
+        ):
             for agent in (str(self.scratch / "missing"), str(plain_file), "rr-no-such-agent"):
                 with self.subTest(harness=harness, agent=agent):
                     result, calls = self.launch(harness, changes={variable: agent})
