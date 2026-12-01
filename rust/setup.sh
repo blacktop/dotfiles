@@ -15,11 +15,10 @@ COMPLETIONS_DIR="$HOME/.config/fish/completions"
 set -x
 mkdir -p "$COMPLETIONS_DIR"
 rustup default stable
-rustup install nightly
+rustup install nightly --component rust-analyzer
 rustup update
 rustup completions fish >"$COMPLETIONS_DIR/rustup.fish"
-rustup component add rust-src
-rustup component add rustfmt clippy
+rustup component add rust-src rustfmt clippy rust-analyzer
 
 # Use the official tap: the crates.io package named kache is unrelated.
 brew install kunobi-ninja/kunobi/kache

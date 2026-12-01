@@ -85,6 +85,17 @@
 
   // LSP
   "lsp": {
+    "rust-analyzer": {
+      "initialization_options": {
+        // Analyze crates on demand instead of indexing all of them at startup,
+        // which lowers rust-analyzer's peak memory.
+        "cachePriming": { "enable": false },
+        // Check on save runs `cargo check -p <package>` on library and binary
+        // targets instead of `--workspace --all-targets`.
+        "cargo": { "allTargets": false },
+        "check": { "workspace": false }
+      }
+    },
     "sourcekit-lsp": {
       "binary": {
         "path": "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/sourcekit-lsp"
