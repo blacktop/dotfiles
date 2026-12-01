@@ -93,7 +93,12 @@
         // Check on save runs `cargo check -p <package>` on library and binary
         // targets instead of `--workspace --all-targets`.
         "cargo": { "allTargets": false },
-        "check": { "workspace": false }
+        "check": { "workspace": false },
+        // rust-analyzer scans the whole folder of a package and follows symlinks;
+        // agent scratch under docs/.ai can link to entire sibling repositories.
+        // Entries are relative to the opened workspace, and globs are not
+        // supported, so path dependencies need absolute entries in the live file.
+        "files": { "exclude": ["docs/.ai"] }
       }
     },
     "sourcekit-lsp": {
