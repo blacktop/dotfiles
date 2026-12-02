@@ -298,7 +298,7 @@ A retired file installed from a version that was never committed is reported as
 - `hooks.PostToolUse` on `mcp__mcp-tts__.*` (and the Codex `^mcp__mcp_tts__`
   hook in `codex/config.toml`) runs `ai/hooks/notify-pane.sh`, so every spoken
   alert also leaves a native Voice notification: title "agent account ·
-  project", subtitle the Rex block (`Rex voice (block:01a2…)`) or tmux pane
+  project", subtitle the Rex session and tab (`Rex voice · Claude`) or tmux pane
   (`tmux aarch64-rs:3.1 (%52)`), message the spoken text. Voice prefixes the
   subtitle with the time it posted. Each block or pane keeps one notification,
   and clicking it focuses that block or pane. Claude and agy run hooks in their

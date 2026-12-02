@@ -158,9 +158,15 @@ resolve_rex() {
 }
 resolve_own_rex
 [[ -n $rex_session ]] || resolve_rex
+# Name the block by its session and tab labels; Voice keeps the block ID for
+# the click. Without either label, fall back to the session ID.
 if [[ -n $rex_session ]]; then
 	rex_where=$(rex_at "$rex_server" session inspect "$rex_session" --json 2>/dev/null |
-		jq -er --arg session "$rex_session" 'select(.session_id == $session) | .label | strings | select(length > 0)') || rex_where=$rex_session
+		jq -er --arg session "$rex_session" --arg block "$rex_block" '
+			def name: .label | strings | select(length > 0);
+			select(.session_id == $session)
+			| [name, (first(.windows[]? | select(any(.layers[]?.blocks[]?; .block_id == $block))) | name)]
+			| select(length > 0) | join(" · ")') || rex_where=$rex_session
 fi
 
 tmux_running() { command -v tmux >/dev/null 2>&1 && tmux list-sessions >/dev/null 2>&1; }
@@ -202,7 +208,7 @@ fi
 # suppress the CLI's TMUX_PANE default, which may belong to a different session.
 click=(--no-pane --no-rex)
 if [[ -n "$rex_session" ]]; then
-	subtitle="Rex $rex_where ($rex_block)"
+	subtitle="Rex $rex_where"
 	group="agent-rex-${rex_block#block:}"
 	click=(--no-pane --rex-session "$rex_session" --rex-block "$rex_block" --rex-server "$rex_server")
 elif [[ -n "$rex_issue" ]]; then
