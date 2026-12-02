@@ -10,8 +10,9 @@ set -euo pipefail
 # The hook JSON arrives on stdin. MESSAGE defaults to the text an mcp-tts call
 # spoke: tool_input.text, or for agy, whose MCP calls all go through
 # call_mcp_tool, toolCall.args.Arguments.text when ServerName is mcp-tts.
-# A unique explicit Rexurrect receipt takes priority.
-# Otherwise, existing tmux/Zed routing remains available. Codex's shared daemon
+# A click goes to the agent's Rex block or tmux pane. Claude and agy name their
+# own block through REX_BLOCK once process ancestry confirms it; otherwise a
+# unique Rexurrect receipt wins, then the tmux pane. Codex's shared daemon
 # environment does not prove pane ownership; ambiguous matches are never guessed.
 max_message_chars=240
 max_details_bytes=$((8 * 1024 * 1024))
@@ -72,17 +73,50 @@ agy:*) label='Antigravity' ;;
 esac
 project=$(basename "${cwd:-unknown}")
 
-# Rexurrect's configured endpoint is explicit and local. Never select a server,
-# session, block, or client from the shared daemon's inherited Rex context.
+# Rex targets come only from a block this agent is proven to run in or from
+# Rexurrect's configured local endpoint. Inherited Rex context is never passed
+# on, because rex and voice-notify would otherwise use it as a default.
 without_rex_context=(env -u REX_CLIENT -u REX_SESSION -u REX_BLOCK -u REX_SERVER)
+uuid='[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}'
 rex_session='' rex_block='' rex_where='' rex_issue=''
 rex_server=${REXURRECT_SERVER:-"unix://$HOME/Library/Application Support/rex/server.sock"}
 rex_state=${REXURRECT_STATE_DIR:-"$HOME/Library/Application Support/rexurrect"}
-rex_call() {
-	"${without_rex_context[@]}" rex -S "$rex_server" --autostart=false --timeout 1s "$@"
+rex_at() {
+	local server=$1
+	shift
+	"${without_rex_context[@]}" rex -S "$server" --autostart=false --timeout 1s "$@"
+}
+# descends_from PID succeeds when this hook runs under PID. ps reports one
+# parent per call; the step limit bounds a cyclic or corrupt answer.
+descends_from() {
+	local pid=$$ step
+	for ((step = 0; step < 64; step++)); do
+		((pid != $1)) || return 0
+		((pid > 1)) || return 1
+		pid=$(ps -o ppid= -p "$pid" 2>/dev/null) || return 1
+		pid=${pid//[[:space:]]/}
+		[[ $pid =~ ^[0-9]+$ ]] || return 1
+	done
+	return 1
+}
+# Claude and agy run hooks in their own process, so REX_BLOCK usually names
+# their block. A daemon or tmux server started in another block inherits that
+# block's REX_BLOCK, so accept it only when this hook runs under the block's
+# terminal process.
+resolve_own_rex() {
+	local block=${REX_BLOCK:-} server=${REX_SERVER:-$rex_server} root session
+	[[ $family == claude || $family == agy ]] || return 0
+	[[ $block =~ ^block:${uuid}$ ]] || return 0
+	case "$server" in unix:///*) ;; *) return 0 ;; esac
+	root=$(rex_at "$server" block call process -b "$block" -s "$block" 2>/dev/null |
+		jq -er '.child.pid | numbers') || return 0
+	[[ $root =~ ^[0-9]+$ ]] && ((root > 1)) && descends_from "$root" || return 0
+	session=$(rex_at "$server" block inspect "$block" -s "$block" --json 2>/dev/null |
+		jq -er --arg block "$block" --arg uuid "$uuid" 'select(.block.block_id == $block)
+			| .session_id | strings | select(test("^session:" + $uuid + "$"))') || return 0
+	rex_server=$server rex_session=$session rex_block=$block
 }
 resolve_rex() {
-	local uuid='[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}'
 	local timer matches count target inspection
 	[[ $conversation =~ ^${uuid}$ ]] || return 0
 	case "$rex_server" in unix:///*) ;; *) return 0 ;; esac
@@ -114,17 +148,20 @@ resolve_rex() {
 		return 0
 	fi
 	IFS=$'\t' read -r rex_session rex_block <<<"$target"
-	if ! inspection=$(rex_call block inspect "$rex_block" -s "$rex_session" --json 2>/dev/null) ||
+	if ! inspection=$(rex_at "$rex_server" block inspect "$rex_block" -s "$rex_session" --json 2>/dev/null) ||
 		! jq -e --arg session "$rex_session" --arg block "$rex_block" \
 			'.session_id == $session and .block.block_id == $block' <<<"$inspection" >/dev/null 2>&1; then
 		rex_session='' rex_block=''
 		rex_issue='stale Rex registration'
 		return 0
 	fi
-	rex_where=$(rex_call session inspect "$rex_session" --json 2>/dev/null |
-		jq -er --arg session "$rex_session" 'select(.session_id == $session) | .label | strings | select(length > 0)') || rex_where=$rex_session
 }
-resolve_rex
+resolve_own_rex
+[[ -n $rex_session ]] || resolve_rex
+if [[ -n $rex_session ]]; then
+	rex_where=$(rex_at "$rex_server" session inspect "$rex_session" --json 2>/dev/null |
+		jq -er --arg session "$rex_session" 'select(.session_id == $session) | .label | strings | select(length > 0)') || rex_where=$rex_session
+fi
 
 tmux_running() { command -v tmux >/dev/null 2>&1 && tmux list-sessions >/dev/null 2>&1; }
 pane=''
@@ -184,20 +221,10 @@ elif ((${#candidates[@]} > 1)); then
 	subtitle="one of ${#candidates[@]} $label panes in $project: ${listed%, }"
 	group="agent-session-${session:-unknown}"
 else
-	subtitle='not in a tmux pane'
+	subtitle='no Rex block or tmux pane'
 	group="agent-session-${session:-unknown}"
 fi
 
-notification=(--title "$label · $project" --subtitle "$subtitle" --message "$message"
-	--details-stdin --group "$group" "${click[@]}")
-if [[ -z "$rex_session" && "$cwd" == /* && -d "$cwd" ]]; then
-	if printf '%s' "$details" | "${without_rex_context[@]}" voice-notify "${notification[@]}" --zed-project "$cwd" >/dev/null 2>&1; then
-		exit 0
-	else
-		notify_status=$?
-	fi
-	# Voice validates local volumes and symlinks. Keep the original notification
-	# when that optional target is rejected, without retrying delivery failures.
-	((notify_status == 64)) || exit 0
-fi
-printf '%s' "$details" | "${without_rex_context[@]}" voice-notify "${notification[@]}" >/dev/null 2>&1 || exit 0
+printf '%s' "$details" | "${without_rex_context[@]}" voice-notify --title "$label · $project" \
+	--subtitle "$subtitle" --message "$message" --details-stdin --group "$group" "${click[@]}" \
+	>/dev/null 2>&1 || exit 0

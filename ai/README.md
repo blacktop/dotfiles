@@ -298,23 +298,21 @@ A retired file installed from a version that was never committed is reported as
 - `hooks.PostToolUse` on `mcp__mcp-tts__.*` (and the Codex `^mcp__mcp_tts__`
   hook in `codex/config.toml`) runs `ai/hooks/notify-pane.sh`, so every spoken
   alert also leaves a native Voice notification: title "agent account ·
-  project", subtitle the tmux pane (`tmux aarch64-rs:3.1 (%52)`), message the
-  spoken text. Each pane keeps one notification. The hook also passes an
-  absolute, existing working directory as `--zed-project`. Clicking selects
-  the pane in a client already showing its session, then asks Zed to open or
-  focus the full project path. Voice falls back to the terminal app if Zed
-  fails; it never switches, attaches or detaches a tmux client. Claude runs
-  hooks in its own pane, so `TMUX_PANE`
-  names it; Codex runs hooks in a shared daemon, so its pane is the one in the
-  session's directory running `codex`, and several such panes are listed rather
-  than guessed. The hook passes the resolved pane and tmux socket to
-  `voice-notify`; Voice authenticates the connection and handles the click.
-  Ambiguous or absent panes can still open the project, without a tmux target.
-  If Voice rejects the optional project path, the hook posts once without it.
-  Zed chooses among duplicate windows of the same project, and a hidden terminal
-  tab may still need manual selection. Install the updated signed Voice app
-  and CLI together, approve Voice's notification prompt once, and choose Persistent under
-  System Settings → Notifications → Voice → Alert Style. Phone push is disabled.
+  project", subtitle the Rex block (`Rex voice (block:01a2…)`) or tmux pane
+  (`tmux aarch64-rs:3.1 (%52)`), message the spoken text. Voice prefixes the
+  subtitle with the time it posted. Each block or pane keeps one notification,
+  and clicking it focuses that block or pane. Claude and agy run hooks in their
+  own process, so `REX_BLOCK` names their Rex block; the hook accepts it only
+  when it runs under that block's terminal process, because a daemon or tmux
+  server started in another block inherits that block's `REX_BLOCK`. Codex runs
+  hooks in a shared daemon, so it relies on a unique rexurrect receipt, then on
+  the one pane in the session's directory running `codex`. Several such panes
+  are listed rather than guessed. Claude and agy fall back to the same receipt,
+  then to `TMUX_PANE`. A notification with no resolved block or pane says so
+  and has no click target. Voice never switches, attaches or detaches a tmux
+  client. Install the updated signed Voice app and CLI together, approve
+  Voice's notification prompt once, and choose Persistent under System
+  Settings → Notifications → Voice → Alert Style. Phone push is disabled.
 - `ai/sync-claude-settings.sh` merges this file into each profile. Repository
   keys win; keys only a profile has (`model`, `effortLevel`) survive. Hooks
   merge per event: the repository's groups come first, then the profile's
