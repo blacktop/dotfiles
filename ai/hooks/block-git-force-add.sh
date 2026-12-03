@@ -14,7 +14,7 @@ git_add_force_re="${command_prefix}git[[:space:]]+add([^;&|]*)--force"
 git_add_force_re+='|'"${command_prefix}"'git[[:space:]]+add([^;&|]*)[[:space:]]-f([[:space:]]|$)'
 
 if printf '%s\n' "$cmd" | grep -qiE "$git_add_force_re"; then
-	printf 'BLOCKED: Do not force-add ignored files from Claude Code. Use plain git add, or have the user force-add intentionally.\n' >&2
+	printf 'BLOCKED: git add -f/--force is not allowed from Claude Code: ignored files stay ignored. Use plain git add; if ignored content belongs in the repo, write it to a tracked path and say why. Never ask to track docs/.ai/.\n' >&2
 	exit 2
 fi
 

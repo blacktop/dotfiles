@@ -134,13 +134,13 @@ def expand_path(path: str) -> str:
     return os.path.expanduser(os.path.expandvars(path))
 
 
-def alias_pushes(name: str, context: GitContext, arguments: list[str]) -> bool:
+def alias_pushes(name: str, context: GitContext, arguments: list[str]) -> str | None:
     """Follow an alias, and the aliases it names, until a push or a dead end."""
     if name in context.seen or len(context.seen) >= MAX_ALIAS_DEPTH:
-        return False
+        return None
     body = context.alias_body(name)
     if not body:
-        return False
+        return None
     if body.startswith("!"):
         return contains_push(body[1:], context.cwd)
     deeper = dataclasses.replace(context, seen=context.seen | {name})
@@ -162,7 +162,8 @@ def split_option(arguments: list[str], index: int) -> tuple[str, str, int] | Non
     return None
 
 
-def git_push(arguments: list[str], context: GitContext) -> bool:
+def git_push(arguments: list[str], context: GitContext) -> str | None:
+    """Return the blocked Git operation these arguments run, if any."""
     index = 0
     while index < len(arguments):
         if arguments[index] == "--":
@@ -175,10 +176,12 @@ def git_push(arguments: list[str], context: GitContext) -> bool:
         context = context.with_option(option, value)
         index += used
     if index >= len(arguments):
-        return False
+        return None
     subcommand = arguments[index]
     rest = arguments[index + 1:]
-    return destructive_git(subcommand, rest) or alias_pushes(subcommand, context, rest)
+    if destructive_git(subcommand, rest):
+        return shlex.join(["git", subcommand, *rest])
+    return alias_pushes(subcommand, context, rest)
 
 
 def destructive_git(subcommand: str, arguments: list[str]) -> bool:
@@ -234,13 +237,13 @@ def skip_env_options(words: list[str], index: int) -> int:
     return index
 
 
-def shell_script_push(words: list[str], index: int, cwd: str | None) -> bool:
+def shell_script_push(words: list[str], index: int, cwd: str | None) -> str | None:
     for offset in range(index + 1, len(words) - 1):
         option = words[offset]
         # A cluster such as -lc, but not a long option such as --norc.
         if re.fullmatch(r"-[A-Za-z]*c[A-Za-z]*", option):
             return contains_push(unmask(words[offset + 1]), cwd)
-    return False
+    return None
 
 
 def skip_prefix(words: list[str], index: int) -> int:
@@ -258,13 +261,15 @@ def skip_prefix(words: list[str], index: int) -> int:
     return index
 
 
-def wrapped_push(words: list[str], cwd: str | None) -> bool:
+def wrapped_push(words: list[str], cwd: str | None) -> str | None:
     """Inspect whatever a wrapper such as `timeout 60` or `sudo -u x` runs."""
     runners = {"git", "eval", "env", "command", *SHELLS}
-    return any(
-        os.path.basename(word) in runners and invocation_push(words[position:], cwd)
-        for position, word in enumerate(words)
-    )
+    for position, word in enumerate(words):
+        if os.path.basename(word) in runners and (
+            match := invocation_push(words[position:], cwd)
+        ):
+            return match
+    return None
 
 
 def changed_directory(words: list[str], cwd: str | None) -> str | None:
@@ -286,10 +291,10 @@ def command_start(words: list[str]) -> int:
     return index
 
 
-def invocation_push(words: list[str], cwd: str | None) -> bool:
+def invocation_push(words: list[str], cwd: str | None) -> str | None:
     index = command_start(words)
     if index >= len(words):
-        return False
+        return None
     base = os.path.basename(words[index])
     rest = words[index + 1 :]
     if base == "git":
@@ -305,7 +310,7 @@ def invocation_push(words: list[str], cwd: str | None) -> bool:
         return wrapped_push(rest, cwd)
     if base in SHELLS:
         return shell_script_push(words, index, cwd)
-    return False
+    return None
 
 
 def strip_heredocs(command: str) -> tuple[str, list[str]]:
@@ -366,24 +371,27 @@ def unmask(script: str) -> str:
     return script.replace(MASKED_TICK, "`").replace(MASKED_DOLLAR, "$")
 
 
-def contains_push(command: str, cwd: str | None = None) -> bool:
+def contains_push(command: str, cwd: str | None = None) -> str | None:
+    """Return the first push or destructive Git operation in `command`, if any."""
     command, scripts = strip_heredocs(command)
-    if any(contains_push(script, cwd) for script in scripts):
-        return True
+    for script in scripts:
+        if match := contains_push(script, cwd):
+            return match
     command = mask_single_quoted(command)
     lexer = shlex.shlex(command, posix=True, punctuation_chars=PUNCTUATION)
     lexer.whitespace = " \t\r"
     segment: list[str] = []
     for token in lexer:
         if token and all(char in PUNCTUATION for char in token):
-            if invocation_push(segment, cwd):
-                return True
+            if match := invocation_push(segment, cwd):
+                return match
             cwd = changed_directory(segment, cwd)
             segment = []
             continue
         # Quoting is gone after lexing, so a quoted substitution is inspected too.
-        if any(contains_push(inner, cwd) for inner in substitutions(token)):
-            return True
+        for inner in substitutions(token):
+            if match := contains_push(inner, cwd):
+                return match
         segment.append(token)
     return invocation_push(segment, cwd)
 
@@ -391,15 +399,16 @@ def contains_push(command: str, cwd: str | None = None) -> bool:
 if __name__ == "__main__":
     try:
         # The optional second argument is the directory the command will run in.
-        blocked = contains_push(sys.argv[1], "".join(sys.argv[2:3]) or None)
+        match = contains_push(sys.argv[1], "".join(sys.argv[2:3]) or None)
     except (ValueError, RecursionError) as error:
         print(
             f"BLOCKED: unable to safely inspect shell command: {error}", file=sys.stderr
         )
         sys.exit(2)
-    if blocked:
+    if match:
         print(
-            "BLOCKED: Remote pushes and destructive Git operations are user-run; use a non-destructive local operation.",
+            f"BLOCKED: `{unmask(match)}` is a remote push or destructive Git operation;"
+            " the user runs those. Use a non-destructive local operation.",
             file=sys.stderr,
         )
         sys.exit(2)

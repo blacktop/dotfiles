@@ -1,6 +1,6 @@
 ---
 name: high-tide
-description: Context pressure checkpoint, self-handoff, and durable lesson capture workflow. Use when an agent is near the context limit, context usage is above 98%, auto-compaction or context warnings appear, the user says high tide, before `/clear`, or after a long confusing/debugging session where lessons learned should be preserved for the next fresh session or written to project-local `docs/.ai/lessons/`.
+description: Self-handoff and durable lesson capture workflow. Use when the user says high tide or is about to run `/clear`, or after a long confusing/debugging session where lessons learned should be preserved for the next fresh session or written to project-local `docs/.ai/lessons/`. A high context meter or a compaction notice alone is not a trigger: the harness compacts long sessions on its own.
 ---
 
 # High Tide
@@ -9,7 +9,7 @@ Use this skill to stop before context quality drops, capture the facts that matt
 
 ## When to Use
 
-- Use when measured context usage is above `98%`, a context-limit or auto-compaction warning appears, or the user invokes `$high-tide`.
+- Use when the user invokes `$high-tide`. A high context meter or an auto-compaction notice alone is not a reason to stop: the harness compacts long sessions and the work continues.
 - Use before the user runs `/clear` so the next fresh session can resume from a compact handoff instead of the full transcript.
 - Use after a long debugging or research session where confusion, false trails, blockers, or hard-won corrections would save future agents real time.
 - Use when a project lesson should be saved to the most specific `docs/.ai/lessons/` directory before the current context is discarded.
@@ -24,7 +24,7 @@ Use this skill to stop before context quality drops, capture the facts that matt
 
 ## Trigger Check
 
-At natural checkpoints and before large exploratory reads, check a measured context signal. Do not invent a percentage.
+When high tide runs, record a measured context signal if one is available. Do not invent a percentage.
 
 Use `scripts/context_percent.py` when a measured payload or status snippet is available and a normalized used percentage is needed. The helper accepts Claude status-line JSON, rendered status-line text such as `ctx:87%`, Codex `/status` text, or an explicit value marked with `--mode used` or `--mode remaining`. When run without stdin, files, or literal input, it checks fresh Claude statusline telemetry for **this session only**, at `<config-dir>/statusline/by-session/$CLAUDE_CODE_SESSION_ID.json` across the standard local Claude variants. Telemetry that cannot be tied to the caller's own session is another pane's usage, so the helper ignores it rather than reporting it: with several agents running, the newest file on disk is rarely yours. It exits `0` only when it found a measured context percentage, `1` when no measured value was present, and `2` for invalid or conflicting input. Record the helper's reported `source` in the handoff.
 
@@ -45,18 +45,16 @@ Do not use these as context-usage truth:
 
 Start high tide immediately when:
 
-- a measured context meter is `>98%`
-- auto-compact or near-limit warning appears
 - the user invokes `$high-tide` or says they are about to run `/clear`
 - the agent notices context rot symptoms: repeating rejected approaches, losing file/branch state, or needing to re-read the same context repeatedly
 
 Immediately means stop adding substantial new material to the parent context. A bounded sub-agent, worker, or external workflow that receives its own fresh context is a valid exception when the user/environment allows it and the parent agent will not need to read a large result before handing off. In that case, write a minimal checkpoint first, delegate the next narrow task, then high-tide before ingesting bulky outputs or resuming broad parent-context exploration.
 
-If the meter is unavailable, do not guess. Record `context usage: unknown; measured source unavailable` and use judgment only to decide whether a handoff is prudent. A long tool-heavy debugging session with unresolved confusion is enough reason to produce a high-tide handoff, but not enough reason to claim `>98%`.
+If the meter is unavailable, do not guess. Record `context usage: unknown; measured source unavailable` and use judgment only to decide whether a handoff is prudent. A long tool-heavy debugging session with unresolved confusion is enough reason to produce a high-tide handoff, but not enough reason to claim a measured context value.
 
 If a status line visibly shows a context value such as `ctx:87%`, treat that as measured only when it comes from `context_window.used_percentage` or an equivalent documented context field. Record the source as `statusline` and include the script/path if known.
 
-Prefer a high-tide handoff plus `/clear` over `/compact` unless the user explicitly asks for compaction. If automatic compaction already happened, record that as a possible fidelity loss in the handoff.
+Recommend `/clear` with the handoff only when the user wants a fresh session; otherwise automatic compaction carries the session forward. If automatic compaction already happened, record that as a possible fidelity loss in the handoff.
 
 ### Helper Examples
 

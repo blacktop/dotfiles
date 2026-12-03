@@ -18,7 +18,7 @@ Global instructions for all projects. Project-specific CLAUDE.md files override 
 - **Justify new dependencies** - Each dependency is attack surface and maintenance burden
 - **No phantom features** - Don't document or validate features that aren't implemented
 - **Replace, don't deprecate** - When a new implementation replaces an old one, remove the old one entirely. No backward-compatible shims, dual config formats, or migration paths. Proactively flag dead code — it adds maintenance burden and misleads both developers and LLMs.
-- **Verify at every level** - Set up automated guardrails (linters, type checkers, pre-commit hooks, tests) as the first step, not an afterthought. Prefer structure-aware tools (ast-grep, LSPs, compilers) over text pattern matching. Review your own output critically. Every layer catches what the others miss.
+- **Verify at every level** - Set up automated guardrails (linters, type checkers, pre-commit hooks, tests) as the first step, not an afterthought. Prefer structure-aware tools (ast-grep, LSPs, compilers) over text pattern matching. Every layer catches what the others miss.
 - **Bias toward action** - Decide and move for anything easily reversed; state your assumption so the reasoning is visible. Ask before committing to interfaces, data models, architecture, or destructive/write operations on external services.
 - **Finish the job** - Handle the edge cases you can see and clean up what you touched. If something adjacent to your change is broken, flag it rather than widening the change.
 - **Agent-native by default** - Design so agents can achieve any outcome users can. Tools are atomic primitives; features are outcomes described in prompts. Prefer file-based state for transparency and portability. When adding UI capability, ask: can an agent achieve this outcome too?
@@ -369,7 +369,7 @@ project that runs GoReleaser locally to publish needs no secret.
 - Never commit secrets, API keys, or credentials — use `.env` files (gitignored) and environment variables
 
 **Hooks and worktrees:**
-- Install prek in every repo (`prek install`). Run `prek run` before committing. Configure auto-updates: `prek auto-update --cooldown-days 7`
+- In a repo that uses prek, run `prek run` before committing. In a repo without it, suggest setting it up (`prek install`, then `prek auto-update --cooldown-days 7`) rather than adding it as part of another change.
 - Parallel subagents that edit files each work in their own worktree (`wt switch <branch>`), not the main repo; read-only subagents need none.
 
 **Pull requests** (only when asked for one):

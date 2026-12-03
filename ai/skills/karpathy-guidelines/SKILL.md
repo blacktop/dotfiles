@@ -35,13 +35,6 @@ Transform tasks into goals with success criteria:
 | "Fix the bug" | Write a reproducing test, make it pass |
 | "Refactor X" | Tests pass before and after |
 
-For multi-step work, state a plan with verification at each step:
-
-```
-1. [Step] → verify: [check]
-2. [Step] → verify: [check]
-```
-
 ## Working Indicators
 
 These rules are working when: diffs contain only requested changes, code is simple on the first attempt, assumptions are stated before implementation, and PRs have no drive-by refactoring.
