@@ -402,7 +402,9 @@ if __name__ == "__main__":
         match = contains_push(sys.argv[1], "".join(sys.argv[2:3]) or None)
     except (ValueError, RecursionError) as error:
         print(
-            f"BLOCKED: unable to safely inspect shell command: {error}", file=sys.stderr
+            f"BLOCKED: the Git safety hook could not parse this command ({error}),"
+            " so it did not run. Fix its quoting or simplify it, then run it again.",
+            file=sys.stderr,
         )
         sys.exit(2)
     if match:
