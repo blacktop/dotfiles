@@ -16,6 +16,7 @@
   for correct release behavior.
 - Bound external inputs, allocation sizes, recursion depth, concurrency, queues,
   caches, connection pools, retries, and external I/O with explicit timeouts.
+  Size input bounds as "Limits on Input We Do Not Control" says.
 - Keep `unsafe` blocks small and document each with a `// SAFETY:` argument that
   covers the relevant validity, aliasing, lifetime, alignment, thread-safety,
   ownership, and FFI unwind invariants. Require explicit unsafe blocks inside
@@ -84,6 +85,49 @@
    `cargo deny`/`cargo vet` when configured. Test a built binary in a subprocess
    when panic-strategy behavior matters because the Rust test harness does not
    honor `panic = "abort"`.
+
+## Limits on Input We Do Not Control
+
+Files and replies from a vendor or from the user's own machine (firmware,
+archives, disk images, server replies, license and account files) differ by
+device, account, OS version and year. A check that fits the sample on this
+machine refuses someone else's real file.
+
+- Bound such input (a length, count, size, depth, offset, or a value that must
+  equal a constant) for two reasons only: to limit a resource (memory, disk,
+  time, recursion), or because a value outside the bound cannot give a correct
+  result (a type's range, a format rule you can name, an offset past its
+  container). "The largest we have seen", "the value in our sample" and "a safe
+  round number" are not reasons.
+- Prefer a bound the input supplies: the bytes actually present, the enclosing
+  container's size, the remaining budget. Compare a declared length or count
+  with that bound before allocating from it, and grow collections as items
+  arrive.
+- A fixed resource cap needs a measurement. Beside the constant, record the
+  largest real value across every sample you can reach, where it came from, and
+  the headroom; leave at least 64x. If 64x does not fit the resource, stream or
+  bound by the input instead. If you cannot measure, say so beside the constant
+  and use the container's bound. "Real ones are small" without a number and a
+  source is not a measurement.
+- Require an exact size, count, offset, version or key number only where the
+  format fixes it. Read by structure, and do not check a field nothing consumes.
+- Multiply each count limit by the largest item and compare the product with
+  every byte cap on the same data. A count that a byte cap makes unreachable is a
+  false promise: drop one or raise the other.
+- A refusal names the limit and the value that exceeded it. Where a caller can
+  raise a limit, expose it on the command line and in the library API. A limit
+  that silently falls back or truncates is a bug.
+- Limits inside dependencies count: find a parser library's caps and measure
+  them like your own.
+- Reviewing: do not request a cap, or accept keeping one, without measured
+  headroom. Close an "unbounded X" finding with a bound derived from the input or
+  a measured budget, not a constant that fits today's sample. Guarding against
+  hostile input does not justify refusing real input: resource bounds limit the
+  damage, and checks on the result (digests, signatures, structure) catch wrong
+  output.
+- When a user reports a real file refused by a limit, do not raise the limit to
+  just above their value. Trace where the number came from, apply these rules,
+  and search for the same number and the same kind of check elsewhere.
 
 ## Skill Execution
 

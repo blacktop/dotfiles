@@ -32,7 +32,7 @@ Stay inside what changed. Do not tidy neighboring code unless a bug you are fixi
 
 4. **Check what remains.**
    - Correctness: wrong conditions, off-by-one, empty, zero and nil inputs, error paths that swallow or mislabel a failure, state left half-updated, behavior that changed while its test did not.
-   - Safety: untrusted input reaching a shell, query, path or deserializer; secrets in code, logs or errors; missing authorization; destructive operations without a guard; unbounded input, recursion, retries or memory; cancellation and timeouts that are accepted but ignored.
+   - Safety: untrusted input reaching a shell, query, path or deserializer; secrets in code, logs or errors; missing authorization; destructive operations without a guard; unbounded input, recursion, retries or memory (bound input by what it supplies or a measured budget, never by the sample at hand); cancellation and timeouts that are accepted but ignored.
    - Efficiency: only what is visible without a profiler, such as I/O or queries inside a loop, work redone on every call, copies of large data, or a quadratic scan where a map would do.
    - Drift: comments, docs, help text and examples that the change made false.
 
