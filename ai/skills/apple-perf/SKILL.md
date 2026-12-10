@@ -34,7 +34,7 @@ Choose the instrument from what the trace shows:
 | --- | --- |
 | The affected thread is busy on CPU | Time Profiler or available CPU Profiler; inspect Top Functions and callers. |
 | The app is unresponsive while the affected thread is off CPU | Hangs, System Trace, or Swift Concurrency; examine blocking, runnable delay, locks, I/O, and actor/task scheduling. |
-| View updates or rendering dominate | Use the SwiftUI instrument and `swiftui-performance-audit` for view-level evidence. |
+| View updates or rendering dominate | Use the SwiftUI instrument and `swiftui-expert-skill` for view-level evidence. |
 | Memory, GPU, or energy is the actual problem | Select the corresponding instrument; a CPU ranking alone cannot establish that cause. |
 
 Do not infer a blocked thread from whole-process CPU alone. Inspect the affected

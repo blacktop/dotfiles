@@ -155,12 +155,6 @@ skill_python_entrypoints = [
     skill_root + "tmux-pm/scripts/test-integration.py",
     skill_root + "tmux-pm/scripts/test-guarded-jobs.py",
 ]
-skill_node_entrypoints = [
-    skill_root + "design-taste-frontend/scripts/assets.mjs",
-    skill_root + "design-taste-frontend/scripts/draw.mjs",
-    skill_root + "design-taste-frontend/scripts/inspect.mjs",
-    skill_root + "design-taste-frontend/scripts/lint.mjs",
-]
 # Codex installs its bundled skills in each home, not in the shared directory.
 bundled_skill_roots = [
     "/Users/blacktop/.codex/skills/.system/",
@@ -180,7 +174,7 @@ skill_python_entrypoints += [
         "skill-installer/scripts/list-skills.py",
     ]
 ]
-skill_node_entrypoints += [
+skill_node_entrypoints = [
     root + "openai-docs/scripts/fetch-codex-manual.mjs"
     for root in bundled_skill_roots
 ]

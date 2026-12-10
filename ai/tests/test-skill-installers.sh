@@ -41,22 +41,20 @@ CALL_LOG="$scratch/calls"
 export CALL_LOG
 
 DISABLE_TELEMETRY='' DO_NOT_TRACK='' sh "$root/ai/skills/install-community.sh" >"$scratch/success.out" 2>"$scratch/success.err"
-[ "$(wc -l <"$CALL_LOG" | tr -d ' ')" = 32 ]
+[ "$(wc -l <"$CALL_LOG" | tr -d ' ')" = 12 ]
 grep -Fqx -- '-y skills@1.7.0 add https://github.com/anthropics/skills --skill frontend-design --agent amp -g -y' "$CALL_LOG"
-grep -Fqx -- '-y skills@1.7.0 add https://github.com/anomalyco/opentui --skill opentui --agent amp -g -y' "$CALL_LOG"
-grep -Fqx -- '-y skills@1.7.0 add https://github.com/leonxlnx/taste-skill --agent amp -g -y' "$CALL_LOG"
-if grep -Eq 'discover-tui|ask-questions-if-underspecified|skill-improver|c-review|audit-context-building|dimensional-analysis|differential-review|cargo-fuzz|aflpp|libafl|codeql|property-based-testing|modern-python|ui-ux-pro-max|bubbletea-code-review|jj-workflow|ralph-tui' "$CALL_LOG"; then
+if grep -Eq 'discover-tui|ask-questions-if-underspecified|skill-improver|c-review|audit-context-building|dimensional-analysis|differential-review|cargo-fuzz|aflpp|libafl|codeql|property-based-testing|modern-python|ui-ux-pro-max|bubbletea-code-review|jj-workflow|ralph-tui|sloptrim|stop-slop|taste-skill|rust-best-practices|rust-engineer|cli-developer|opentui|ossfuzz|fuzzing-dictionary|constant-time-testing|skill-extractor|swiftui-ui-patterns|swiftui-liquid-glass|swiftui-performance-audit|swiftui-view-refactor|swift-concurrency-expert|swift-expert|swiftui-animation|swiftui-code-review|mobile-ios-design' "$CALL_LOG"; then
 	echo 'retired skill was reinstalled' >&2
 	exit 1
 fi
 
 : >"$CALL_LOG"
-if FAIL_SKILL=swiftui-liquid-glass sh "$root/ai/skills/install-community.sh" >"$scratch/failure.out" 2>"$scratch/failure.err"; then
+if FAIL_SKILL=swift-concurrency sh "$root/ai/skills/install-community.sh" >"$scratch/failure.out" 2>"$scratch/failure.err"; then
 	echo 'installer swallowed failure' >&2
 	exit 1
 fi
 grep -Fq 'upstream install diagnostic' "$scratch/failure.err"
-grep -Fq 'Failed to install swiftui-liquid-glass' "$scratch/failure.err"
+grep -Fq 'Failed to install swift-concurrency' "$scratch/failure.err"
 [ "$(wc -l <"$CALL_LOG" | tr -d ' ')" = 2 ]
 
 # Exercise the real helper without running unrelated setup/configuration steps.
@@ -113,4 +111,4 @@ if FAIL_MARKETPLACE=claude-plugins-official sh "$scratch/profile-loop.sh" >"$scr
 	exit 1
 fi
 [ "$(wc -l <"$CALL_LOG" | tr -d ' ')" = 1 ]
-printf '%s\n' 'PASS: pinned installs, retired targets, OpenTUI source, diagnostics, fail-fast, three-profile isolation and required reviewer failure'
+printf '%s\n' 'PASS: pinned installs, retired targets, diagnostics, fail-fast, three-profile isolation and required reviewer failure'

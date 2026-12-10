@@ -98,7 +98,19 @@ It turns on `notifications`, a bell and desktop notification whenever agy needs
 approval or an answer or finishes a turn, and carries rules ported from Claude's
 permissions. Deny rules block destructive commands, `git push`, environment
 dumps, shell-config edits and reads of credential stores; ask rules cover git
-commands that discard work and package publishing. agy matches file rules
+commands that discard work and package publishing. For `rex`, allow rules cover
+what a PM needs to drive workers (`send`, `send-key`, `capture`, `wait`, `ls`,
+`whoami`), the rex-pm launcher, `launch-worker.sh`, which opens a worker
+window only for a launch that passed tmux-pm's account routing and headroom
+checks, and the same tmux-pm entry points Codex's rules allow (lifecycle,
+gates, dispatch, prompt submission and pane launch). Internal lane helpers and
+the guarded-job runner are left out, as they are for Codex. Raw commands that start a process (`run`, `split`, `new`, and `new`
+under `session`, `window` and `block`) ask, as do closing panes, killing
+sessions, Lua actions (`do`), raw `api` calls, `open`, `cp`, port forwarding
+and server or config changes. `send` can still type into an existing plain
+shell pane. Rules name the subcommand right after `rex`, so write global flags
+after it (`rex capture --timeout 10s`); a command that starts with a flag
+matches neither list and goes to Auto mode's review. agy matches file rules
 against absolute paths, so the script writes the machine's home in place of
 `${HOME}`. Rules from both sides are kept, and so are the folders each machine
 trusted, which stay out of the repository. The rules are the same on a YOLO

@@ -10,6 +10,8 @@ transcript length.
 from __future__ import annotations
 
 import argparse
+import contextlib
+import io
 import json
 import math
 import os
@@ -400,7 +402,6 @@ def load_sources(args: argparse.Namespace) -> list[tuple[str, str]]:
 
 
 def emit(result: Result, args: argparse.Namespace) -> None:
-    threshold = args.threshold
     if args.json:
         print(
             json.dumps(
@@ -410,8 +411,6 @@ def emit(result: Result, args: argparse.Namespace) -> None:
                     "source": result.source,
                     "input_kind": result.input_kind,
                     "note": result.note,
-                    "threshold": threshold,
-                    "trigger_gt_threshold": result.used_percentage > threshold,
                 },
                 sort_keys=True,
             )
@@ -419,10 +418,9 @@ def emit(result: Result, args: argparse.Namespace) -> None:
     elif args.value_only:
         print(format_pct(result.used_percentage))
     else:
-        trigger = "trigger" if result.used_percentage > threshold else "no trigger"
         print(
             f"{format_pct(result.used_percentage)}% used "
-            f"({trigger}; source: {result.source}; input: {result.input_kind})"
+            f"(source: {result.source}; input: {result.input_kind})"
         )
 
 
@@ -457,6 +455,28 @@ def run_self_test() -> None:
         if result is not None:
             raise SystemExit(f"self-test failed: unexpected result for {payload!r}: {result}")
 
+    sample = Result(99.0, "ctx:<pct>%", "text")
+    output_cases = (
+        (
+            {"json": True, "value_only": False},
+            (
+                '{"input_kind": "text", "measured": true, "note": "", '
+                '"source": "ctx:<pct>%", "used_percentage": 99.0}'
+            ),
+        ),
+        ({"json": False, "value_only": True}, "99"),
+        ({"json": False, "value_only": False}, "99% used (source: ctx:<pct>%; input: text)"),
+    )
+    for flags, expected_output in output_cases:
+        buffer = io.StringIO()
+        with contextlib.redirect_stdout(buffer):
+            emit(sample, argparse.Namespace(**flags))
+        if buffer.getvalue().rstrip("\n") != expected_output:
+            raise SystemExit(
+                f"self-test failed: output for {flags} expected {expected_output!r}, "
+                f"got {buffer.getvalue()!r}"
+            )
+
     print("self-test passed")
 
 
@@ -485,7 +505,6 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     )
     parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
     parser.add_argument("--value-only", action="store_true", help="Print only the used percentage value.")
-    parser.add_argument("--threshold", type=float, default=98.0, help="Trigger threshold for output metadata.")
     parser.add_argument("--self-test", action="store_true", help="Run built-in parser checks.")
     return parser.parse_args(argv)
 

@@ -7,9 +7,10 @@ references when words run out.
 
 ## 1. Blindspot pass
 
-**When:** The user (or you) is about to modify a module neither of you knows well.
-Cues: "I've never touched the auth code", "I know nothing about this part",
-or you notice the request casually assumes a subsystem is simple.
+**When:** The user (or you) is about to modify a module neither of you knows well,
+and a wrong assumption about it would be costly to undo. Cues: "I've never touched
+the auth code", "I know nothing about this part", or you notice the request casually
+assumes a subsystem is simple.
 
 **Procedure:**
 1. Scan the actual module: entry points, callers, invariants, error paths, adjacent
@@ -103,15 +104,16 @@ know exists.
 2. Produce ~10 interventions sorted cheapest → most ambitious, each tagged with cost
    (S: ship this afternoon → XL: quarter-long bet) and type (wire existing pieces /
    new UI / new hook / new surface), each grounded in named files and code paths.
-3. Attach a "this resonates" checkbox per intervention; selections aggregate into a
-   copyable reply.
+3. Number the interventions so the user can reply with the ones that resonate
+   ("2, 5 and 9"), then fold the picks into a ready-to-paste implementation prompt.
 
 **Prompt pattern:** "Here's my rough problem: [problem]. Search the codebase and
 brainstorm 10 places we could intervene, cheapest to most ambitious. I'll tell you
 which ones resonate."
 
-**Output must contain:** ~10 interventions tagged with cost and type, each citing
-real files → "this resonates" checkboxes → aggregated copyable reply.
+**Output must contain:** ~10 numbered interventions tagged with cost and type, each
+citing real files → after the user picks, an implementation prompt covering the
+chosen ones.
 
 ## 6. The interview
 
@@ -167,9 +169,12 @@ explicit sign-off gate before any port is written.
 
 ## 8. The tweakable plan
 
-**When:** Any implementation plan. Traditional plans are ordered by build sequence,
-which buries the decisions the user actually has opinions about under mechanical
-plumbing they'd rubber-stamp anyway.
+**When:** The user asks to review a plan before anything is built, and the plan
+carries judgment calls they will have opinions on: data model, new type interfaces,
+anything user-facing. Traditional plans are ordered by build sequence, which buries
+those decisions under mechanical plumbing they'd rubber-stamp anyway. A plan that is
+all mechanical work, or one written only to pace your own execution, keeps its usual
+shape.
 
 **Procedure:** Structure by **likelihood of revision**, not execution order:
 - **Section A — decisions you'll want to tweak:** data model choices, new type
@@ -180,8 +185,12 @@ plumbing they'd rubber-stamp anyway.
 - **Section C — mechanical work, collapsed:** renames, fixtures, migrations, marked
   "no judgment calls here — safe to skip".
 
-End with a "tweak these three things" footer: the three highest-leverage decisions
-awaiting reaction.
+End with the decisions still awaiting the user's reaction, highest leverage first.
+
+This technique sets the plan's order, not its length or style. When the user's or
+project's instructions fix a plan format (terse entries, a closing list of unresolved
+questions), follow it: keep each entry as short as that format asks, and make the
+closing list of open decisions its unresolved-questions section, not a second footer.
 
 **Prompt pattern:** "Write an implementation plan for [feature], but lead with the
 decisions I'm most likely to tweak — data model changes, new type interfaces,
@@ -189,4 +198,5 @@ anything user-facing. Bury the mechanical refactoring at the bottom."
 
 **Output must contain:** Section A decisions (pick + alternatives + effort + a
 one-line "switch to X") → Section B build order → Section C collapsed mechanical
-work marked skippable → "tweak these three things" footer.
+work marked skippable → closing list of open decisions, merged into any
+unresolved-questions section the user's plan format requires.

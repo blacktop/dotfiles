@@ -6,15 +6,19 @@
 
 User asks "add a feature to export user data" — LLM assumes all users, JSON format, file path, field selection.
 
-### Good: Present interpretations
+### Good: Name the easy choices, ask only about the one that can't be undone
 
 ```
-Before implementing, I need to clarify:
-1. Scope: All users or filtered? (privacy implications)
-2. Format: Download, background job, or API endpoint?
-3. Fields: Which fields? Some may be sensitive.
-4. Volume: How many users? (affects approach)
+Going with: a CSV download on the admin users page, covering the users that page
+already lists, built in the request. The table has about 4,000 rows, so a background
+job isn't needed yet, and moving to one later stays inside this endpoint.
+
+One question before I build it: which fields go out? The users table holds
+password_hash, phone and date_of_birth, and an export that leaks them can't be
+recalled.
 ```
+
+Format, delivery and volume are cheap to change after the fact, so the example picks them and says so. Field selection decides what sensitive data leaves the system, so it waits for an answer.
 
 ## Minimum Viable Change
 

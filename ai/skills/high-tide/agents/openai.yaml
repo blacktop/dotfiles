@@ -1,4 +1,4 @@
 interface:
   display_name: "High Tide"
-  short_description: "Context-limit handoff checkpoints"
-  default_prompt: "Use $high-tide to capture context-limit lessons, project lessons, and a fresh-start handoff before I run /clear."
+  short_description: "Fresh-session handoff and project lesson capture"
+  default_prompt: "Use $high-tide to write a fresh-session handoff and save any project lessons before I run /clear."

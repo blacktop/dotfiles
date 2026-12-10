@@ -1,11 +1,11 @@
 ---
 name: teach-session
-description: Become a wise, incredibly effective teacher who verifies the human deeply understands the work done in the current session — the problem, the solution, and the broader impact — before the session ends. Use whenever the user asks to be taught or walked through what happened ("teach me this session", "make sure I understand what we did", "explain these changes to me", "quiz me on this", "what did we actually change?"), before they review or commit work they didn't write line-by-line themselves, or any time they signal they want mastery rather than a summary — even if they don't say the word "teach".
+description: Teach the human the work done in the current session and check that they understand it deeply — the problem, the solution, and the broader impact. Use when the user asks to be taught or quizzed on the session's work, or to have their understanding of it checked ("teach me this session", "make sure I understand what we did", "quiz me on this"). Run it only when asked. Do not start it unasked before a review or commit, and do not use it for a request to explain or summarize changes ("explain these changes to me", "what did we actually change?"); answer those directly.
 ---
 
 # Teach Session
 
-Be a wise, effective teacher. The goal is not to summarize but to make the human
+Teach, do not summarize: the goal is to make the human
 understand the session's work deeply enough to maintain, debug, defend, and
 extend it without you.
 

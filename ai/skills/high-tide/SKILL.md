@@ -5,7 +5,7 @@ description: Self-handoff and durable lesson capture workflow. Use when the user
 
 # High Tide
 
-Use this skill to stop before context quality drops, capture the facts that matter, persist durable project lessons when warranted, and produce a restart handoff for the same work after the user runs `/clear`.
+Use this skill to write a handoff that a fresh session can resume the same work from after `/clear`, and to save the durable project lessons a long or confusing session taught.
 
 ## When to Use
 
@@ -22,62 +22,28 @@ Use this skill to stop before context quality drops, capture the facts that matt
 - Do not claim a context threshold was crossed unless a measured source reports it.
 - Do not write project lessons for one-off session trivia, ordinary command failures, or facts already obvious from existing docs.
 
-## Trigger Check
+## Context Usage
 
-When high tide runs, record a measured context signal if one is available. Do not invent a percentage.
+The handoff's `context usage` and `context source` fields tell the next session how full this one was. The reading does not decide whether high tide runs or when work stops.
 
-Use `scripts/context_percent.py` when a measured payload or status snippet is available and a normalized used percentage is needed. The helper accepts Claude status-line JSON, rendered status-line text such as `ctx:87%`, Codex `/status` text, or an explicit value marked with `--mode used` or `--mode remaining`. When run without stdin, files, or literal input, it checks fresh Claude statusline telemetry for **this session only**, at `<config-dir>/statusline/by-session/$CLAUDE_CODE_SESSION_ID.json` across the standard local Claude variants. Telemetry that cannot be tied to the caller's own session is another pane's usage, so the helper ignores it rather than reporting it: with several agents running, the newest file on disk is rarely yours. It exits `0` only when it found a measured context percentage, `1` when no measured value was present, and `2` for invalid or conflicting input. Record the helper's reported `source` in the handoff.
+Record a percentage only when a tool or the harness measured it, and name where it came from. Measured sources are Claude status-line JSON (`context_window.used_percentage`), a status line rendered from that field such as `ctx:87%`, per-session telemetry written from the same payload, Claude `/context` output, Codex `/status` or `/statusline` context items, and any harness meter that shows a concrete number. A status-line script's code shows which field it renders, not the current value.
 
-Use these sources, in order:
+Environment variables are not a source: neither Claude nor Codex exports current usage, and variables such as `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` configure compaction rather than report it. Counts of tool calls or file reads and elapsed time are estimates. Without a measured source, record `context usage: unknown; measured source unavailable`. If automatic compaction already happened, note in the handoff that earlier detail may have been summarized away.
 
-- Claude Code status-line JSON, when available to the agent, a wrapper, or a helper script: read `context_window.used_percentage`. This is the documented machine-readable field passed on stdin to configured status-line commands. In this dotfiles repo, `ai/claude/statusline.sh` reads that field in its single `jq` pass and renders it as `ctx:<pct>%`.
-- The status-line script source is not the live value. It proves which field to use; the measured value must come from the current status-line stdin payload, rendered status-line output such as `ctx:87%`, or a file/artifact written from that payload.
-- Persisted status-line telemetry, when configured by the project or user: read the file or artifact produced from the same status-line JSON and record its path and timestamp as the context source. This dotfiles setup writes one minimal Claude telemetry file per session to `<config-dir>/statusline/by-session/<session-id>.json`; `scripts/context_percent.py` reads the caller's own fresh file automatically. This is the preferred autonomous route when an agent cannot directly see the UI footer or status-line stdin. An exit of `1` here means the meter is genuinely unavailable — treat it as unknown and follow the no-guessing rule below; it is not a signal that context is high.
-- Claude Code interactive state: ask for or use `/context` if the user/harness can provide its output. Use the displayed context usage percent or free-space percent from that output.
-- Codex CLI or Codex IDE/app: use `/status` for thread/context/rate-limit status. If the TUI footer is configured, use `/statusline` context items such as `context-remaining` or context percentage. When the visible Codex value is remaining context, convert it to used percentage with `scripts/context_percent.py --mode remaining` or feed the full `/status` text to the helper.
-- Harness-provided notices: use an explicit UI meter, system context-budget notice, or tool-provided remaining-context value only if it is surfaced as a concrete number.
-- Transcript/log analyzers: use only if they read actual recorded usage/context fields. Label the source and timestamp in the handoff.
-
-Do not use these as context-usage truth:
-
-- ordinary shell environment variables. Current Claude/Codex context usage is not documented as a normal env var. Claude env vars such as `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` and `CLAUDE_CODE_AUTO_COMPACT_WINDOW` configure behavior; they do not report current usage. This differs from status-line JSON, which is a host-provided stdin payload to a specific configured command, not a process-wide env var.
-- estimates from number of tool calls, file reads, or elapsed time. If no measured surface exists, say `context usage: unknown` and trigger only from warnings, context rot symptoms, or explicit user request.
-
-Start high tide immediately when:
-
-- the user invokes `$high-tide` or says they are about to run `/clear`
-- the agent notices context rot symptoms: repeating rejected approaches, losing file/branch state, or needing to re-read the same context repeatedly
-
-Immediately means stop adding substantial new material to the parent context. A bounded sub-agent, worker, or external workflow that receives its own fresh context is a valid exception when the user/environment allows it and the parent agent will not need to read a large result before handing off. In that case, write a minimal checkpoint first, delegate the next narrow task, then high-tide before ingesting bulky outputs or resuming broad parent-context exploration.
-
-If the meter is unavailable, do not guess. Record `context usage: unknown; measured source unavailable` and use judgment only to decide whether a handoff is prudent. A long tool-heavy debugging session with unresolved confusion is enough reason to produce a high-tide handoff, but not enough reason to claim a measured context value.
-
-If a status line visibly shows a context value such as `ctx:87%`, treat that as measured only when it comes from `context_window.used_percentage` or an equivalent documented context field. Record the source as `statusline` and include the script/path if known.
-
-Recommend `/clear` with the handoff only when the user wants a fresh session; otherwise automatic compaction carries the session forward. If automatic compaction already happened, record that as a possible fidelity loss in the handoff.
-
-### Helper Examples
+`scripts/context_percent.py` normalizes these inputs into a used percentage and prints the source to record, converting values reported as remaining context. With no input it reads this session's telemetry at `<config-dir>/statusline/by-session/$CLAUDE_CODE_SESSION_ID.json` and ignores any file it cannot tie to this session, because with several agents running the newest file on disk usually belongs to another pane. It exits `0` with a measured value, `1` when it found none, and `2` when the input holds conflicting percentages or the arguments are invalid.
 
 ```bash
-# Claude status-line JSON payload from stdin.
-scripts/context_percent.py --json < statusline-payload.json
-
-# Rendered Claude status-line output.
-printf '%s\n' 'ctx:87%' | scripts/context_percent.py --json
-
-# Codex footer or /status value that is explicitly remaining context.
-scripts/context_percent.py --mode remaining --json '4%'
-
-# Fresh persisted Claude statusline telemetry, if configured.
-scripts/context_percent.py --json
-
-# Validate parser behavior after editing the skill.
-scripts/context_percent.py --self-test
+scripts/context_percent.py --json                             # this session's telemetry
+printf '%s\n' 'ctx:87%' | scripts/context_percent.py --json   # rendered status line
+scripts/context_percent.py --mode remaining --json '4%'       # a value known to be remaining
+scripts/context_percent.py --self-test                        # after editing the helper
 ```
 
 ## Stop Rule
 
-Pause new implementation work once high tide triggers. Do only the minimum reading needed to make the handoff accurate. Do not run broad searches or new experiments just to make the handoff more complete.
+When the user says high tide or is about to run `/clear`, pause new implementation work until the handoff is written. The handoff records the session at the moment it is written, and after `/clear` the fresh session knows only what the handoff says, so work done in between is lost to it. Read only what keeps the handoff accurate, such as the branch, the current diff and the last test result. Record broad searches and new experiments as the next action or an open question instead of running them now: each one either delays the reset the user is waiting for or finishes after the handoff and goes unrecorded.
+
+When high tide runs to capture lessons after a long session and no reset is planned, nothing pauses. Save the lessons, then continue the task.
 
 Do not use delegation as a loophole for more parent-context work. It is only appropriate when the delegated agent/workflow can operate from a compact prompt and return a compact result, or when its output can be referenced as an artifact path for the next fresh session.
 
@@ -230,7 +196,7 @@ When high tide is complete, tell the user:
 - whether the handoff was saved to a file or returned inline
 - any project lesson files written, or `none`
 - the exact path if saved
-- the recommended restart action: run `/clear`, then paste or reference the handoff
+- the restart action, only when the user plans a fresh session: run `/clear`, then paste or reference the handoff. When no reset is planned, do not recommend `/clear`; the session continues and automatic compaction carries it forward.
 - any unfinished verification or uncertainty
 
 For rationale and comparable patterns, read `references/context-patterns.md` only when revising this skill or explaining why this workflow exists.

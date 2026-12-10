@@ -49,7 +49,14 @@ review, hidden implementation co-ownership, or an unbounded repair cycle. Roles
 and hierarchy are not structure: naming teams or appointing a lead node changes
 nothing by itself, while ownership, interfaces, arbitration, and anchors do.
 
+If no failure in the table applies to this work, the single loop is the design.
+Skip the graph-building steps and return the short answer described under the
+output contract.
+
 ## Build the graph
+
+Take these steps only when at least one failure in the table applies, and add
+structure only for the failures that do.
 
 ### 1. Define the root judgment
 
@@ -91,7 +98,12 @@ Define each node with:
 - a containment boundary: the workspaces, processes, and credentials it may reach;
 - an activation trigger or cadence;
 - observable success and failure;
-- a bounded retry count and terminal state.
+- the limits it runs under (retries, loop iterations, time, and token or cost
+  budget) and the terminal state each one leads to, written into the node's
+  own instructions so it can plan within them and hand back partial work
+  before one runs out;
+- in unattended runs, a way to report a task it cannot complete as written
+  (missing input, contradictory goal, broken tool) instead of guessing.
 
 Use the least capable executor that works: deterministic command, existing
 owner, independent reviewer, auditor, arbiter, or human authority.
@@ -146,12 +158,21 @@ make the limitation explicit.
 
 Remove any node that lacks unique authority, evidence, or transformation. Merge
 nodes whose independence is fictional. Replace agent nodes with deterministic
-checks where possible. Confirm every cycle has a maximum iteration count and a
-route to `done`, `stopped`, `rolled-back`, or `escalated`.
+checks where possible. Confirm every cycle has a maximum iteration count that
+the nodes in it are told, and a route to `done`, `stopped`, `rolled-back`, or
+`escalated`.
 
 ## Output contract
 
-Use [assets/agent-graph-template.md](assets/agent-graph-template.md). Return:
+When the single loop is sufficient, do not fill in the template. Return only:
+
+1. the loop as observe, target, act, verify, and stop, with its owner;
+2. the verifier and the reality anchor it checks against;
+3. the retry bound and terminal state, written into the agent's instructions;
+4. each failure from the table that was considered and why it does not apply.
+
+Otherwise use [assets/agent-graph-template.md](assets/agent-graph-template.md).
+Return:
 
 1. root outcome, authority boundary, and frozen rules;
 2. reality anchors and their provenance;

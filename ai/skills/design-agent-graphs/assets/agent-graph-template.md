@@ -20,6 +20,10 @@
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | N1 |  |  |  |  |  |  |  |  |  |  |  | done/stopped/rolled-back/escalated |
 
+- Limits written into each node's instructions (retries, loop iterations, time,
+  token or cost budget, and the terminal state each leads to):
+- How an unattended node reports a task it cannot complete:
+
 ## Edges
 
 | From | To | Type | Trigger | Payload | Failure behavior |

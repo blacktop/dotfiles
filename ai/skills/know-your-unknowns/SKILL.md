@@ -1,16 +1,15 @@
 ---
 name: know-your-unknowns
 description: >-
-  Surface hidden unknowns before, during, and after implementation using structured
-  techniques — clickable mocks, intervention brainstorms, semantics maps, tweakable
-  plans, implementation notes, buy-in docs, and more. Use PROACTIVELY when entering
-  an unfamiliar codebase or domain, when a feature request is ambiguous or
-  underspecified, when the user says
-  "I'm not sure", "I'll know it when I see it", or has no design direction, when porting
-  from a reference implementation, when writing an implementation plan, before merging a
-  large diff, or when packaging work for reviewer sign-off. Also triggers on explicit
-  asks: "blindspot pass", "interview me", "quiz me before I merge", "show me design
-  directions", "teach me <domain>", "what am I missing?".
+  Surface hidden unknowns before, during, and after a build when a wrong guess would
+  be costly to undo. Use when a request leaves the data model, interfaces, or scope
+  open; before changing an unfamiliar module where a wrong assumption would be costly;
+  when the user lacks a domain's vocabulary, has no design direction, or will
+  "know it when I see it"; when porting a reference implementation; when the user asks
+  to review a plan before the build; before merging a large diff the user only skimmed;
+  or when packaging work for sign-off. Also on explicit asks: "blindspot pass",
+  "interview me", "quiz me before I merge", "show me design directions", "teach me
+  <domain>", "what am I missing?". Skip precise, mechanical changes in familiar code.
 ---
 
 # Know Your Unknowns
@@ -43,14 +42,14 @@ what they want — show them concrete alternatives and let them point.
 
 | Situation | Technique | Output form |
 | --- | --- | --- |
-| Unfamiliar module/codebase, about to change it | Blindspot pass | Inline findings + improved prompt |
+| About to change an unfamiliar module where a wrong assumption is costly | Blindspot pass | Inline findings + improved prompt |
 | Unfamiliar *domain* (no vocabulary to prompt with) | Teach me my unknowns | HTML explainer with vocabulary ladder |
 | No visual direction, "no taste", greenfield UI | Design directions | HTML: 3–4 wildly different renderings |
 | UI decisions pending, wiring not started | Mock before you wire | HTML clickable mock + A/B questions |
-| Fuzzy problem, solution space unexplored | Brainstorm the intervention | Cost-sorted menu grounded in real code |
+| Fuzzy problem, solution space unexplored | Brainstorm the intervention | Numbered, cost-sorted menu grounded in real code |
 | Requirements ambiguous, architecture at stake | The interview | Inline Q&A → decisions table + prompt |
 | A working reference implementation exists | Point at a reference | Semantics map + sign-off gate |
-| Plan requested or implied before a build | The tweakable plan | Plan ordered by revision-likelihood |
+| User wants to review a plan with open judgment calls before the build | The tweakable plan | Plan ordered by revision-likelihood |
 | Mid-build, reality contradicts the plan | Implementation notes | Running markdown log of deviations |
 | Shipped, needs reviewer/stakeholder approval | The buy-in doc | HTML pitch with pre-answered objections |
 | Large diff about to merge | Quiz me before I merge | HTML report + gated quiz |
@@ -70,9 +69,9 @@ silently vanish from compliance logs" changes the plan.
 
 **End with an exportable decision.** The loop only closes when surfaced unknowns
 become a better prompt. Interactive artifacts finish with reaction affordances
-(steal/skip chips, "this resonates" checkboxes, A/B choices) that assemble into a
-copyable reply. Conversational techniques finish with a decisions table and a
-ready-to-paste implementation prompt that encodes every answer.
+(steal/skip chips, A/B choices) that assemble into a copyable reply. Conversational
+techniques finish with a decisions table and a ready-to-paste implementation prompt
+that encodes every answer.
 
 **Match the medium to the technique.** Techniques marked HTML above produce
 self-contained artifacts — invoke the **html-artifacts skill** for format rules,
