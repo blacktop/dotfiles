@@ -267,7 +267,7 @@ max_depth = 2
 
 # ── TUI ──────────────────────────────────────────────────────────────────────
 [tui]
-notifications = ["agent-turn-complete", "approval-requested"]
+notifications = ["approval-requested"]
 notification_method = "bel"
 notification_condition = "unfocused"
 alternate_screen = "auto"
