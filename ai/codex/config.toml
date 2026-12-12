@@ -275,6 +275,9 @@ show_tooltips = false
 status_line = ["model-with-reasoning", "context-remaining", "current-dir", "git-branch"]
 terminal_title = ["spinner", "project", "git-branch"]
 theme = "catppuccin-mocha"
+# Codex writes this after its one-time screen reader check. The sync replaces
+# [tui] whole, so without it here every sync deletes the flag and Codex checks again.
+screen_reader_detection_done = true
 
 # tmux owns Shift-Left/Right for switching windows (tmux/tmux.conf), so moving
 # between the composer and pending questions uses only Codex's Alt-Up/Down keys.
