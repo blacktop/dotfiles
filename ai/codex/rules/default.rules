@@ -136,6 +136,7 @@ skill_root = "/Users/blacktop/.agents/skills/"
 skill_shell_entrypoints = [
     skill_root + "design-director/scripts/seed.sh",
     skill_root + "design-director/scripts/screenshot.sh",
+    skill_root + "rex-pm/scripts/launch-worker.sh",
     skill_root + "tmux-pm/scripts/checkup-timer.sh",
     skill_root + "tmux-pm/scripts/dispatch-worker.sh",
     skill_root + "tmux-pm/scripts/launch-pane.sh",

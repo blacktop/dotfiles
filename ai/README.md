@@ -490,7 +490,7 @@ the [Rex activity settings](https://www.superlogical.com/rex/docs/reference/mac-
   lookalikes or shell wrappers.
 - The public entry points of installed local skills have exact Codex command
   allowances, including every normal tmux-pm lifecycle, gate, dispatch, and
-  checkup helper. Direct invocation and the documented shell, Python, or Node
+  checkup helper and the rex-pm launcher, `launch-worker.sh`. Direct invocation and the documented shell, Python, or Node
   forms are covered. Internal lane modules, arbitrary interpreters, and the
   generic guarded-job runner are not host escape hatches; the latter still
   needs an authorized payload and its existing host-resource contract. These
