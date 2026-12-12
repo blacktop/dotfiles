@@ -94,23 +94,21 @@ names `gemini-4-neon-xhigh` for its Antigravity reviews.
 
 `ai/sync-antigravity.sh`, run by `ai/sync.sh`, merges
 `ai/antigravity/settings.json` into `~/.gemini/antigravity-cli/settings.json`.
-It turns on `notifications`, a bell and desktop notification whenever agy needs
-approval or an answer or finishes a turn, and carries rules ported from Claude's
+It turns off `notifications`, agy's bell and desktop notification at the end of
+every turn as well as at approvals; Rex already shows when agy is blocked. It
+carries rules ported from Claude's
 permissions. Deny rules block destructive commands, `git push`, environment
 dumps, shell-config edits and reads of credential stores; ask rules cover git
-commands that discard work and package publishing. For `rex`, allow rules cover
-what a PM needs to drive workers (`send`, `send-key`, `capture`, `wait`, `ls`,
-`whoami`), the rex-pm launcher, `launch-worker.sh`, which opens a worker
+commands that discard work and package publishing. Every `rex` command is
+allowed for now (`command(rex)`). Asking before `run`, `split`, `new`, `do`
+and the other subcommands that start or end processes stopped agents from
+working in Rex, and agy's prefix rules cannot tell a routine use of those
+subcommands from a risky one. Scope `rex` again when agy's rules can. Allow
+rules also cover the rex-pm launcher, `launch-worker.sh`, which opens a worker
 window only for a launch that passed tmux-pm's account routing and headroom
 checks, and the same tmux-pm entry points Codex's rules allow (lifecycle,
 gates, dispatch, prompt submission and pane launch). Internal lane helpers and
-the guarded-job runner are left out, as they are for Codex. Raw commands that start a process (`run`, `split`, `new`, and `new`
-under `session`, `window` and `block`) ask, as do closing panes, killing
-sessions, Lua actions (`do`), raw `api` calls, `open`, `cp`, port forwarding
-and server or config changes. `send` can still type into an existing plain
-shell pane. Rules name the subcommand right after `rex`, so write global flags
-after it (`rex capture --timeout 10s`); a command that starts with a flag
-matches neither list and goes to Auto mode's review. agy matches file rules
+the guarded-job runner are left out, as they are for Codex. agy matches file rules
 against absolute paths, so the script writes the machine's home in place of
 `${HOME}`. Rules from both sides are kept, and so are the folders each machine
 trusted, which stay out of the repository. The rules are the same on a YOLO
@@ -121,9 +119,10 @@ The same script installs `ai/antigravity/hooks.json` as
 `~/.gemini/config/hooks.json`. Its one hook runs `notify-pane.sh` after every
 `call_mcp_tool`, the tool agy routes all MCP calls through, and posts a Voice
 notification when the call was mcp-tts speech, as Codex does. agy has no hook
-event for an approval prompt, so `notify-attention.sh` does not run for it;
-`notifications` covers that case without speech. The guard hooks and the
-dedicated GitHub token that Claude and Codex get do not apply to `agy`.
+event for an approval prompt, so `notify-attention.sh` does not run for it and
+agy approvals are not spoken; once agy adds one, run `notify-attention.sh` from
+it. The guard hooks and the dedicated GitHub token that Claude and Codex get do
+not apply to `agy`.
 
 The `agy` fish function runs agy through `rexurrect-launch`, so the Rex pane
 owns the conversation and rexurrect can resume it after a restart.
