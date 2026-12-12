@@ -3,8 +3,8 @@ set -euo pipefail
 
 # Claude Notification and StopFailure hook. Every alert is a macOS notification
 # naming the tmux pane (notify-pane.sh, which works in any terminal app) plus a
-# spoken phrase: voice-say with a delivery style for approval and failure, the
-# system voice for input requests. Notification and phrase are fixed text chosen
+# phrase spoken by speak-alert.sh in the system voice, which keeps up under
+# load, in turn with other speech. Notification and phrase are fixed text chosen
 # from the event type; the prompt and tool input in the payload are never read,
 # and the error text is only matched, never shown or spoken. Any failure exits
 # quietly so the notifier cannot disturb a turn.
@@ -16,18 +16,16 @@ key=$(jq -r '"\(.hook_event_name // ""):\(.notification_type // .error // "")"' 
 # Claude reports a spent usage allowance as the same rate_limit type as a busy
 # API. Only its error text tells them apart, and waiting does not fix this one.
 if [ "$key" = 'StopFailure:rate_limit' ] &&
-	jq -r '"\(.last_assistant_message // "") \(.error_details // "")"' <<<"$input" |
-	grep -qiE 'hit your|usage limit|limit reached|resets '; then
+	grep -qiE 'hit your|usage limit|limit reached|resets ' <<<"$(
+		jq -r '"\(.last_assistant_message // "") \(.error_details // "")"' <<<"$input"
+	)"; then
 	key='StopFailure:usage_limit'
 fi
 session=$(jq -r '.session_id // ""' <<<"$input" | tr -cd 'A-Za-z0-9_-') || exit 0
 
-# An empty style means the system voice.
-style=''
 case "$key" in
 Notification:permission_prompt)
 	slot='approval' body='Needs approval' spoken='needs approval'
-	style='calm and clear'
 	;;
 Notification:elicitation_dialog | Notification:elicitation_url_dialog)
 	slot='mcp-input' body='An MCP server needs input'
@@ -40,23 +38,19 @@ Notification:agent_needs_input)
 StopFailure:usage_limit)
 	slot='failure' body='Turn stopped: usage limit reached'
 	spoken='stopped because the usage limit is reached'
-	style='calm and clear'
 	;;
 StopFailure:rate_limit | StopFailure:overloaded | StopFailure:server_error)
 	slot='failure' body='Turn stopped: the API is busy'
 	spoken='stopped because the API is busy'
-	style='calm, a little concerned'
 	;;
 StopFailure:authentication_failed | StopFailure:oauth_org_not_allowed | \
 	StopFailure:billing_error | StopFailure:account_on_hold)
 	slot='failure' body='Turn stopped: sign-in or billing problem'
 	spoken='stopped on a sign-in or billing problem'
-	style='serious and urgent'
 	;;
 StopFailure:*)
 	slot='failure' body='Turn ended with an API error'
 	spoken='stopped on an API error'
-	style='serious'
 	;;
 *)
 	exit 0
@@ -80,18 +74,10 @@ last=$(cat "$stamp" 2>/dev/null || true)
 ((now - last >= cooldown_seconds)) || exit 0
 printf '%s\n' "$now" >"$stamp" || exit 0
 
-speak() {
-	if [[ -n "$style" ]] && command -v voice-say >/dev/null 2>&1 &&
-		voice-say --quiet --wait --tier small --style "$style" "$title $spoken"; then
-		return 0
-	fi
-	command -v say >/dev/null 2>&1 || return 0
-	say "$title $spoken"
-}
-# Detached: synthesis takes seconds and the banner must not wait for it.
-if [[ ! -e "$mute_file" ]]; then
-	speak </dev/null >/dev/null 2>&1 &
-fi
-
 script_dir=$(CDPATH='' cd -- "$(dirname "$0")" && pwd)
+# Detached: the phrase waits for its turn and takes seconds to say, and the
+# banner must not wait for it.
+if [[ ! -e "$mute_file" ]] && command -v say >/dev/null 2>&1; then
+	bash "$script_dir/speak-alert.sh" "$title $spoken" </dev/null >/dev/null 2>&1 &
+fi
 bash "$script_dir/notify-pane.sh" claude "$body" <<<"$input" || exit 0

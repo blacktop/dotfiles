@@ -295,12 +295,15 @@ A retired file installed from a version that was never committed is reported as
 - `hooks.Notification` and `hooks.StopFailure` run `ai/hooks/notify-attention.sh`
   when approval, an MCP dialog or a background agent is waiting, or a turn ends
   with an API error. Every alert is both a macOS notification posted by
-  `notify-pane.sh` (below) and a spoken phrase. Approval and
-  failure use `voice-say` with a delivery style; a failure's phrase and style
-  follow its error type (usage limit reached, busy, sign-in or billing, other). Input requests use
-  the system `say`, which is also the fallback when `voice-say` is missing or
-  fails. Both voices run on this Mac; `voice-say` downloads its model on first
-  use, so run it once by hand on a new machine. Text is fixed, such as "Claude
+  `notify-pane.sh` (below) and a phrase spoken by `ai/hooks/speak-alert.sh` in
+  the system `say` voice, which keeps up under load; `voice-say` stuttered on
+  these alerts and loads gigabytes per phrase. The helper renders the phrase,
+  waits its turn on mcp-tts's speech lock (`~/Library/Caches/mcp-tts/speech.lock`,
+  up to 45 seconds, then gives up as mcp-tts does), and plays it with
+  `afplay -v 0.5`, mcp-tts's default level, so alerts and spoken summaries never
+  overlap and sound equally loud. A
+  failure's phrase follows its error type (usage limit reached, busy, sign-in or
+  billing, other). Text is fixed, such as "Claude
   Team needs approval"; the payload's prompt and tool input are
   never read. A spent usage allowance arrives as the same `rate_limit` type as a
   busy API, so the error text is matched to tell them apart; it is never shown
