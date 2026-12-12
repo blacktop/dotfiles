@@ -216,8 +216,18 @@ extends = "gcloud"
 [shell_environment_policy]
 inherit = "core"
 ignore_default_excludes = false
-# Names containing KEY, SECRET or TOKEN are already dropped by the default excludes.
-exclude = ["AWS_*", "AZURE_*", "GCP_*", "GOOGLE_*", "OP_*", "*PASSWORD*", "*CREDENTIAL*"]
+
+# Case-insensitive globs. Names containing KEY, SECRET or TOKEN are already
+# dropped by the default excludes. Codex rejects a layer that also sets the
+# legacy exclude or include_only arrays.
+[shell_environment_policy.filters]
+"AWS_*" = "exclude"
+"AZURE_*" = "exclude"
+"GCP_*" = "exclude"
+"GOOGLE_*" = "exclude"
+"OP_*" = "exclude"
+"*PASSWORD*" = "exclude"
+"*CREDENTIAL*" = "exclude"
 
 [shell_environment_policy.set]
 CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY = "1"
