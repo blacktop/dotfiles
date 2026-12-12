@@ -1,6 +1,6 @@
 # Global Development Standards
 
-Global instructions for all projects. Project-specific CLAUDE.md files override these defaults.
+Global instructions for all projects. Project-specific CLAUDE.md or AGENTS.md files override these defaults.
 
 - Prefer Exa AI (`mcp__exa__web_search_exa`) over `WebSearch` for all web searches
 - Use skills proactively when they match the task — suggest relevant ones, don't block on them
@@ -168,6 +168,13 @@ wastes the SSD and throws away every cache hit.
 | `trash` | rm | `trash /abs/path` - moves to macOS Trash (recoverable); run it as its own Bash call, literal paths. **Never use `rm -rf`** |
 
 Prefer `ast-grep` over ripgrep when searching for code structure (function calls, class definitions, imports, pattern matching across arguments). Use ripgrep for literal strings and log messages.
+
+### Secrets and local shell state
+
+- Never inspect, print, dump, or verify environment variables or shell-local configuration to confirm credentials or setup.
+- Never read files like `locals.fish`, `.zshrc`, `.zprofile`, `.bashrc`, `.bash_profile`, `config.fish`, or similar shell startup or local secret-bearing files unless the user explicitly asks for that file to be edited.
+- Do not run commands like `env`, `printenv`, `set`, `export`, or equivalent probes for this purpose.
+- If authentication or local setup may be the issue, run the target tool or command directly and report the failure without probing the environment first.
 
 ## Language Guidance
 

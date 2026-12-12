@@ -10,7 +10,9 @@ trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-# Antigravity reads ~/.gemini/AGENTS.md, so it shares the Codex instructions.
+# Every agent gets the same public instructions: codex/AGENTS.md links to
+# claude/CLAUDE.md. Antigravity reads ~/.gemini/AGENTS.md, so it takes the Codex
+# private tail.
 for profile in claude claude-team claude-ddb codex codex-team codex-api gemini; do
 	case "$profile" in
 	claude*)

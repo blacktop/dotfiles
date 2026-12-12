@@ -86,6 +86,7 @@ extends = ":workspace"
 "~/.bun/install/cache" = "write"
 "~/.local/share/uv" = "write"
 "~/Library/pnpm" = "write"
+"~/.npm" = "write"
 "~/Library/Caches/node-gyp" = "write"
 "~/Library/Caches/corepack" = "write"
 "~/Library/Caches/org.swift.swiftpm" = "write"
@@ -99,7 +100,7 @@ extends = ":workspace"
 "~/.config/gh" = "deny"
 "~/.config/op" = "deny"
 "~/.kube" = "deny"
-"~/.docker" = "deny"
+"~/.docker/config.json" = "deny"
 "~/.netrc" = "deny"
 "~/.npmrc" = "deny"
 "~/.pypirc" = "deny"
@@ -108,6 +109,9 @@ extends = ":workspace"
 "~/.codex/auth.json" = "deny"
 "~/.codex-team/auth.json" = "deny"
 "~/.codex-api/auth.json" = "deny"
+"~/.gemini/oauth_creds.json" = "deny"
+"~/.gemini/gemini-credentials.json" = "deny"
+"~/.orbstack/ssh" = "deny"
 "~/.config/fish/locals.fish" = "deny"
 "~/Library/Keychains" = "deny"
 
@@ -130,10 +134,10 @@ enabled = true
 allow_local_binding = true
 
 # tmux-pm workers talk to the PM pane over the tmux server socket. Tests start
-# containers (PostgreSQL) through the Docker socket, a symlink to OrbStack's.
+# containers (PostgreSQL) through OrbStack's Docker socket, which DOCKER_HOST names.
 [permissions.dev.network.unix_sockets]
 "/private/tmp/tmux-501/default" = "allow"
-"/var/run/docker.sock" = "allow"
+"${HOME}/.orbstack/run/docker.sock" = "allow"
 "${HOME}/Library/Caches/kache/daemon.sock" = "allow"
 "${HOME}/Library/Application Support/rex/server.sock" = "allow"
 
@@ -238,6 +242,8 @@ DO_NOT_TRACK = "1"
 HOMEBREW_NO_ANALYTICS = "1"
 SEMGREP_SEND_METRICS = "off"
 KACHE_RECORD_SESSIONS = "0"
+# ~/.docker/config.json stays unreadable, so Docker cannot find its OrbStack context.
+DOCKER_HOST = "unix://${HOME}/.orbstack/run/docker.sock"
 
 # ── History & privacy ───────────────────────────────────────────────────────
 [history]

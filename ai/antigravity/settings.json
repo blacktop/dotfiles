@@ -62,6 +62,8 @@
       "write_file(${HOME}/.zprofile)",
       "write_file(${HOME}/.config/fish/config.fish)",
       "write_file(${HOME}/.gitconfig)",
+      "write_file(${HOME}/.config/fish/locals.fish)",
+      "write_file(${HOME}/.ssh)",
       "read_file(${HOME}/.ssh)",
       "read_file(${HOME}/.gnupg)",
       "read_file(${HOME}/.aws)",
@@ -74,7 +76,6 @@
       "read_file(${HOME}/.docker/config.json)",
       "read_file(${HOME}/.kube)",
       "read_file(${HOME}/.npmrc)",
-      "read_file(${HOME}/.npm)",
       "read_file(${HOME}/.pypirc)",
       "read_file(${HOME}/.gem/credentials)",
       "read_file(${HOME}/.cargo/credentials.toml)",
@@ -83,6 +84,7 @@
       "read_file(${HOME}/.codex-api/auth.json)",
       "read_file(${HOME}/.gemini/oauth_creds.json)",
       "read_file(${HOME}/.gemini/gemini-credentials.json)",
+      "read_file(${HOME}/.orbstack/ssh)",
       "read_file(${HOME}/.config/fish/locals.fish)",
       "read_file(${HOME}/Library/Keychains)"
     ]

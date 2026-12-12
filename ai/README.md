@@ -12,9 +12,11 @@ private-skills/
 ```
 
 `ai/setup.sh` rebuilds installed instructions from the public source followed by
-the matching private Markdown file. Repeated runs do not duplicate the private
-tail. Missing private files produce public-only instructions. This replaces
-installed instruction files; edit their source files rather than deployed copies.
+the matching private Markdown file. Claude, Codex and `agy` share one public
+source, `ai/claude/CLAUDE.md`; `ai/codex/AGENTS.md` is a link to it, so edit
+`CLAUDE.md`. Repeated runs do not duplicate the private tail. Missing private
+files produce public-only instructions. This replaces installed instruction
+files; edit their source files rather than deployed copies.
 
 `ai/sync-skills.sh` links private skill folders into the shared user skill
 directory. It skips a missing checkout with a clone reminder and rejects name
@@ -81,8 +83,9 @@ and is visible to that home only.
 
 # Antigravity
 
-`ai/setup.sh` gives `agy` the same instructions as Codex (`~/.gemini/AGENTS.md`),
-the MCP servers Claude gets (`~/.gemini/config/mcp_config.json`, with IDA off
+`ai/setup.sh` gives `agy` the instructions Codex and Claude get
+(`~/.gemini/AGENTS.md`), the MCP servers Claude gets
+(`~/.gemini/config/mcp_config.json`, with IDA off
 until `agy mcp enable ida`), and three plugins from Google's marketplaces:
 `chrome-devtools-plugin`, `egm` and `virustotal`. Installing them needs an `agy`
 sign-in, and VirusTotal also needs a one-time sign-in: open `/plugin`, expand
@@ -153,12 +156,13 @@ Both sandboxes allow writes to the host's Go build cache
 Go module cache (`~/go/pkg/mod`), cargo registry,
 the `kache` compiler cache (`~/Library/Caches/kache`), Zig's shared cache
 (`~/.cache/zig`), prek's hook environments and log (`~/.cache/prek`; without
-it `prek` cannot even open its log file), and Bun's package cache
+it `prek` cannot even open its log file), Bun's package cache
 (`~/.bun/install/cache`; `bunx`, used by tmux-pm's `ccusage` checks, fails its
-temp-directory check without it). An agent that cannot write to a cache tends to point `GOCACHE` at
-a temp directory, which builds a private multi-gigabyte cache per session, so
-`ai/tests/test-codex-hardening.py` checks the shared cache paths and unrestricted
-domain policy. `CLAUDE.md` and `AGENTS.md` tell agents to build
+temp-directory check without it), and npm's cache (`~/.npm`; without it `npm`
+and `npx` fail writing their logs). An agent that cannot write to a cache tends
+to point `GOCACHE` at a temp directory, which builds a private multi-gigabyte
+cache per session, so `ai/tests/test-codex-hardening.py` checks the shared cache
+paths and unrestricted domain policy. `CLAUDE.md` and `AGENTS.md` tell agents to build
 with the defaults and to report a denied path instead of redirecting a cache.
 
 Registries, custom module hosts and download redirects do not need individual
@@ -180,10 +184,11 @@ break tidy even when an ordinary build passes.
 Both sandboxes block Unix sockets, and `tmux` reaches its server through one, so
 a sandboxed worker could not report to a tmux-pm PM pane. Each sandbox allows
 that socket, `/private/tmp/tmux-501/default` (the path holds this user's uid;
-change it on a host where `id -u` differs), and the Docker socket
-`/var/run/docker.sock`, so tests can start containers such as PostgreSQL through
-OrbStack. Both sandboxes resolve the symlink to OrbStack's socket. The Docker
-socket hands a command the host: a container can mount the home directory,
+change it on a host where `id -u` differs), and OrbStack's Docker socket
+`~/.orbstack/run/docker.sock`, so tests can start containers such as PostgreSQL.
+Docker finds that socket through the context in `~/.docker/config.json`, which
+both sandboxes hide, so each agent's environment sets `DOCKER_HOST` to it. The
+Docker socket hands a command the host: a container can mount the home directory,
 credentials included, and reach any network host, with no approval.
 
 Loopback TCP is open in both sandboxes (`allow_local_binding` in Codex,
