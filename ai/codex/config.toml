@@ -283,6 +283,8 @@ notification_method = "bel"
 notification_condition = "unfocused"
 alternate_screen = "auto"
 show_tooltips = false
+# Nobody reads the recaps written while a pane is unfocused; /recap still works.
+auto_recap = false
 status_line = ["model-with-reasoning", "context-remaining", "current-dir", "git-branch"]
 terminal_title = ["activity", "project-name", "git-branch"]
 theme = "catppuccin-mocha"
