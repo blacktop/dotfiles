@@ -1,8 +1,10 @@
 #!/bin/sh
 # Merge the repository's Claude settings into each installed profile.
 # Repository keys win. permissions, sandbox and autoMode are replaced whole, so a
-# profile cannot keep an extra allow rule or writable path. Other keys that only a
-# profile has (model, per-model effort) survive. Hooks merge per event:
+# profile cannot keep an extra allow rule or writable path. autoMode.environment
+# is the exception: Claude Code writes those notes about a profile's projects into
+# that profile, so they survive unless the repository sets its own. Other keys
+# that only a profile has (model, per-model effort) survive. Hooks merge per event:
 # the repository's groups come first, then the profile's machine-local handlers.
 set -eu
 script_dir=$(CDPATH='' cd -- "$(dirname "$0")" && pwd)
@@ -90,6 +92,9 @@ merge_program='
 	| ($installed | delpaths($retired)) * $repo
 	| reduce ("permissions", "sandbox", "autoMode") as $owned (.;
 		if $repo | has($owned) then .[$owned] = $repo[$owned] else del(.[$owned]) end)
+	| ($installed.autoMode | if type == "object" then .environment else null end) as $environment
+	| if $environment != null and (.autoMode | type == "object" and (has("environment") | not))
+	then .autoMode.environment = $environment else . end
 	| (($repo.hooks // {}) | keys_unsorted) as $repo_events
 	| .hooks = (
 		$repo_events + ((($installed.hooks // {}) | keys_unsorted) - $repo_events)

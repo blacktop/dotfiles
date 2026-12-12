@@ -328,7 +328,10 @@ A retired file installed from a version that was never committed is reported as
   Voice's notification prompt once, and choose Persistent under System
   Settings → Notifications → Voice → Alert Style. Phone push is disabled.
 - `ai/sync-claude-settings.sh` merges this file into each profile. Repository
-  keys win; keys only a profile has (`model`, `effortLevel`) survive. Hooks
+  keys win; keys only a profile has (`model`, `effortLevel`) survive.
+  `permissions`, `sandbox` and `autoMode` are replaced whole, except
+  `autoMode.environment`: Claude Code writes those notes about the projects a
+  profile works in, so each profile keeps its own. Hooks
   merge per event: the repository's groups come first, then the profile's
   machine-local handlers. Installed handlers under `~/.agents/hooks/` belong to
   the repository, so retired ones such as `tts-notify.py` are removed. The
