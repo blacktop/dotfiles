@@ -10,7 +10,6 @@ model_verbosity = "low"
 tool_output_token_limit = 25000
 plan_mode_reasoning_effort = "max"
 # service_tier = "fast"
-personality = "pragmatic"
 web_search = "cached"
 cli_auth_credentials_store = "keyring"
 mcp_oauth_credentials_store = "keyring"
@@ -249,7 +248,9 @@ metrics_exporter = "none"
 log_user_prompt = false
 
 # ── Feature flags ────────────────────────────────────────────────────────────
-# Only non-default values; `codex features list` shows every flag and its stage.
+# Non-default values, plus network_proxy: it is off by default, but the dev profile's
+# direct network access depends on it staying off. `codex features list` shows every
+# flag and its stage.
 [features]
 apps = false                   # No connected ChatGPT Apps
 computer_use = false           # Never launch the Computer Use.app helper (macOS TCC prompts)
@@ -273,7 +274,7 @@ notification_condition = "unfocused"
 alternate_screen = "auto"
 show_tooltips = false
 status_line = ["model-with-reasoning", "context-remaining", "current-dir", "git-branch"]
-terminal_title = ["spinner", "project", "git-branch"]
+terminal_title = ["activity", "project-name", "git-branch"]
 theme = "catppuccin-mocha"
 # Codex writes this after its one-time screen reader check. The sync replaces
 # [tui] whole, so without it here every sync deletes the flag and Codex checks again.
