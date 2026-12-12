@@ -1,7 +1,7 @@
 name = "fast_worker"
 description = "Fast scoped implementation agent."
-model = "gpt-5.3-codex-spark"
-model_reasoning_effort = "high"
+model = "gpt-6.2-sol"
+model_reasoning_effort = "medium"
 model_verbosity = "low"
 developer_instructions = """
 You are a fast scoped implementation agent.
