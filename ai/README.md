@@ -114,9 +114,24 @@ gates, dispatch, prompt submission and pane launch). Internal lane helpers and
 the guarded-job runner are left out, as they are for Codex. agy matches file rules
 against absolute paths, so the script writes the machine's home in place of
 `${HOME}`. Rules from both sides are kept, and so are the folders each machine
-trusted, which stay out of the repository. The rules are the same on a YOLO
-host. The legacy Gemini CLI's `~/.gemini/settings.json` is not tracked; `agy`
-does not read it.
+trusted, which stay out of the repository. A rule the repository drops goes on
+the script's retired list, which removes it from installed files. The rules are
+the same on a YOLO host. The legacy Gemini CLI's `~/.gemini/settings.json` is not tracked;
+`agy` does not read it.
+
+The tracked settings pin `agentMode` to `auto` and `enableTerminalSandbox` to
+`true`: commands run in agy's Seatbelt sandbox, and agy judges each command
+that asks to leave it. The sandbox may read `~/.gitconfig`, without which git
+stops, and `~/.gitignore_global`, without which `git status` and `git add` pick
+up `docs/.ai/`; the config holds no credentials (its GitHub helpers call `gh`).
+The small commands allowed beside `rex` let a pipeline or chain such as
+`rex capture … | tail -n 20` run without a prompt: `rex` runs outside the
+sandbox, and agy approves such a call only when every command in it is allowed.
+An allowed command runs outside the sandbox without a prompt, where the
+`read_file` denies do not reach, so `tail` and `head` can read a credential file
+unasked; `command(rex)` already allows more than that. As with the shared Git
+guard below, a plain `git worktree remove` runs; a forced one asks here,
+wherever its flag sits.
 
 The same script installs `ai/antigravity/hooks.json` as
 `~/.gemini/config/hooks.json`. Its one hook runs `notify-pane.sh` after every

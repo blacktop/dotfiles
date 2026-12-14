@@ -1,6 +1,8 @@
 {
   "$schema": "https://antigravity.google/schemas/v1/settings.json",
   "notifications": false,
+  "agentMode": "auto",
+  "enableTerminalSandbox": true,
   "permissions": {
     "allow": [
       "command(rex)",
@@ -21,7 +23,15 @@
       "command(${HOME}/.agents/skills/tmux-pm/scripts/worker-gate.sh)",
       "command(${HOME}/.agents/skills/tmux-pm/scripts/worktree-lifecycle.sh)",
       "mcp(mcp-tts/say_tts)",
-      "mcp(mcp-tts/voice_tts)"
+      "mcp(mcp-tts/voice_tts)",
+      "command(tail)",
+      "command(head)",
+      "command(uptime)",
+      "command(df)",
+      "command(sleep)",
+      "read_file(${HOME}/Developer/Mine/badapple)",
+      "read_file(${HOME}/.gitconfig)",
+      "read_file(${HOME}/.gitignore_global)"
     ],
     "ask": [
       "command(git clean)",
@@ -30,7 +40,8 @@
       "command(git branch -D)",
       "command(git stash drop)",
       "command(git stash clear)",
-      "command(git worktree remove)",
+      "command(regex:git worktree remove (--force|-ff?))",
+      "command(regex:git worktree remove .+ (--force|-ff?))",
       "command(gh release delete)",
       "command(cargo publish)",
       "command(npm publish)",

@@ -23,8 +23,7 @@ sync "$home"
 settings="$home/.gemini/antigravity-cli/settings.json"
 cmp "$root/ai/antigravity/hooks.json" "$home/.gemini/config/hooks.json"
 [ "$(allow "$home")" = "$(tracked "$home")" ]
-# shellcheck disable=SC2016 # literal key and placeholder names, not expansions.
-[ "$(jq -c 'keys' "$settings")" = '["$schema","notifications","permissions"]' ]
+[ "$(jq -c keys "$settings")" = "$(jq -c keys "$root/ai/antigravity/settings.json")" ]
 jq -e --arg ssh "read_file($home/.ssh)" '.permissions.deny | index($ssh)' "$settings" >/dev/null
 # shellcheck disable=SC2016
 if grep -qF '${HOME}' "$settings"; then
@@ -36,14 +35,19 @@ fi
 # An existing machine keeps its trusted folders and its own allow rules.
 home="$scratch/existing"
 mkdir -p "$home/.gemini/antigravity-cli"
-printf '%s\n' '{"permissions":{"allow":["command(git)","command(rex)"],"deny":["command(rm)"]},
-	"trustedWorkspaces":["/work/oxidiff"],"colorScheme":"tokyo night"}' \
+printf '%s\n' '{"permissions":{"allow":["command(git)","command(rex)"],
+	"ask":["command(git worktree remove)"],"deny":["command(rm)"]},
+	"trustedWorkspaces":["/work/oxidiff"],"colorScheme":"tokyo night","enableTerminalSandbox":false}' \
 	>"$home/.gemini/antigravity-cli/settings.json"
 sync "$home"
 settings="$home/.gemini/antigravity-cli/settings.json"
 [ "$(jq -c '.trustedWorkspaces' "$settings")" = '["/work/oxidiff"]' ]
 [ "$(jq -r '.colorScheme' "$settings")" = 'tokyo night' ]
+# The tracked sandbox setting wins over the machine's.
+jq -e '.enableTerminalSandbox' "$settings" >/dev/null
 jq -e '.permissions.deny | index("command(rm)") and index("command(git push)")' "$settings" >/dev/null
+# A retired rule leaves the installed file.
+jq -e '.permissions.ask | index("command(git worktree remove)") | not' "$settings" >/dev/null
 [ "$(allow "$home")" = "$(jq -c --argjson tracked "$(tracked "$home")" '$tracked + ["command(git)"] | unique' -n)" ]
 
 # A rerun changes nothing.
@@ -61,4 +65,4 @@ fi
 cmp "$scratch/broken" "$settings"
 [ -z "$(find "$home/.gemini/antigravity-cli" -name 'settings.json.*')" ]
 
-printf '%s\n' 'PASS: no agy, new machine, home paths rendered, existing settings kept, rerun, broken JSON'
+printf '%s\n' 'PASS: no agy, new machine, home paths rendered, existing settings kept, retired rules, rerun, broken JSON'
