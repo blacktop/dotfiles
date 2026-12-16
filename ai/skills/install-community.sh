@@ -44,6 +44,5 @@ install_skill https://github.com/steipete/agent-scripts create-cli
 install_skill https://github.com/trailofbits/skills variant-analysis
 install_skill https://github.com/trailofbits/skills semgrep-rule-creator
 install_skill https://github.com/trailofbits/skills libfuzzer
-# Mine
-install_skill https://github.com/blacktop/ipsw-skill ipsw
+# Mine. sync-skills.sh installs ipsw from the ipsw binary.
 install_skill https://github.com/blacktop/mcp-tts speak

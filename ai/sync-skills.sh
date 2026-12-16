@@ -22,6 +22,14 @@ else
 	echo "$(gum style --bold --foreground "#FF9400" "  •") Skipped community skills"
 fi
 
+# The ipsw binary installs the skill written for its own version into
+# ~/.agents/skills, which agy also reads, so it needs no Antigravity copy.
+if command -v ipsw >/dev/null 2>&1; then
+	ipsw skill install
+else
+	echo "$(gum style --bold --foreground "#FF9400" "  •") Skipped the ipsw skill: ipsw is not installed"
+fi
+
 # Copy personal skills to ~/.agents/skills
 for skill_dir in "$SCRIPT_DIR/skills"/*/; do
 	[ -d "$skill_dir" ] || continue
