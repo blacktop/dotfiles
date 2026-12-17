@@ -197,7 +197,6 @@ class RexReceiptTests(unittest.TestCase):
                                 "model": model,
                                 "effort": "",
                             },
-                            self.cleared(harness),
                         ],
                     )
 
@@ -222,7 +221,6 @@ class RexReceiptTests(unittest.TestCase):
                             "model": model,
                             "effort": "",
                         },
-                        self.cleared("agy"),
                     ],
                 )
 
@@ -238,7 +236,14 @@ class RexReceiptTests(unittest.TestCase):
             subprocess.run(command, check=True, capture_output=True)
         grants = ["--add-dir", str(repo / ".git"), "--add-dir", str(repo / ".git/worktrees/lane")]
         for harness, args, expected in (
-            ("codex", ["resume", UUID], ["--no-daemon", *grants, "resume", UUID]),
+            # Codex refuses --add-dir on resume and fork; a resume keeps its saved roots.
+            ("codex", ["resume", UUID], ["--no-daemon", "resume", UUID]),
+            (
+                "codex-team",
+                ["-m", "astra", "resume", UUID],
+                ["--no-daemon", "-m", "astra", "resume", UUID],
+            ),
+            ("codex", ["fork", UUID], ["--no-daemon", "fork", UUID]),
             ("codex-api", [], ["--no-daemon", *grants]),
             ("codex", ["mcp", "list"], ["--no-daemon", "mcp", "list"]),
         ):
@@ -258,6 +263,15 @@ class RexReceiptTests(unittest.TestCase):
         result, calls = self.launch("codex", "-C", str(repo), cwd=lane)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(calls[0]["args"], ["--no-daemon", "-C", str(repo)])
+        # A resume in a linked worktree keeps the GitHub token.
+        token = "github_pat_11ABC_def456"
+        result, calls = self.launch(
+            "codex", "resume", UUID, cwd=lane, changes={"USER": "tester", "RR_TEST_GH_TOKEN": token}
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(calls[0]["args"][:2], ["--no-daemon", "-c"])
+        self.assertNotIn("--add-dir", calls[0]["args"])
+        self.assertIn(f'shell_environment_policy.set.GH_TOKEN="{token}"', calls[0]["args"])
 
     def test_codex_sessions_receive_the_dedicated_github_token(self):
         token = "github_pat_11ABC_def456"
@@ -367,16 +381,28 @@ class RexReceiptTests(unittest.TestCase):
     def test_cleanup_failure_and_missing_binary(self):
         for harness in ("claude", "codex-team"):
             with self.subTest(harness=harness):
-                result, calls = self.launch(
-                    harness,
-                    changes={"RR_TEST_AGENT_STATUS": "7", "RR_TEST_CLEAR_STATUS": "8"},
-                )
+                result, calls = self.launch(harness, changes={"RR_TEST_CLEAR_STATUS": "8"})
                 self.assertEqual(result.returncode, 8, result.stderr)
                 self.assertEqual(calls[-1], self.cleared(harness))
         (self.bin / "rexurrect").unlink()
         result, calls = self.launch("codex-team")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual([call["program"] for call in calls], ["codex"])
+
+    def test_a_failed_agent_keeps_the_receipt(self):
+        # Resumes that fail at boot (Codex before the network is up, Claude
+        # killed with 137) must stay resumable on the next restart.
+        for harness, program in (("claude", "claude"), ("codex-team", "codex"), ("agy", "agy")):
+            for status in ("1", "137"):
+                with self.subTest(harness=harness, status=status):
+                    result, calls = self.launch(harness, changes={"RR_TEST_AGENT_STATUS": status})
+                    self.assertEqual(result.returncode, int(status), result.stderr)
+                    self.assertIn(
+                        f"rexurrect-launch: {harness} exited with status {status}; "
+                        "not clearing the receipt of this pane",
+                        result.stderr,
+                    )
+                    self.assertEqual([call["program"] for call in calls], [program])
 
     def test_an_agent_that_cannot_start_keeps_the_receipt(self):
         plain_file = self.scratch / "not-executable"

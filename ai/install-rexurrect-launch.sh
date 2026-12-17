@@ -30,6 +30,9 @@ if ! { [ -x "$target" ] && cmp -s "$source" "$target"; }; then
 		4961822256ce5b47196f1b6661a2e69f880f4a1d50aa1910589ab61ba7267168) ;;
 		# This repository's launcher before it accepted agy.
 		1c0f9a5c13aea7f57c96cf4e1541d669fe1139fb06bdf632229d3fc028cd81cf) ;;
+		# This repository's launcher before it kept the receipt of a failed agent and
+		# stopped passing --add-dir to codex resume and fork.
+		fa6d192a8075705e74a690729966cd4e5dc5c8d43f4e147d0728c0930307bd9c) ;;
 		*)
 			printf 'Kept custom rexurrect-launch file: %s\n' "$target" >&2
 			exit 1

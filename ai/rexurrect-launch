@@ -7,7 +7,7 @@
 # plugin README; the summary is: ownership markers RR_HOST, RR_HARNESS, and the
 # launcher's pid RR_LAUNCHER_PID go to the agent, nested or foreign launches
 # get blank markers, Codex runs with --no-daemon inside Rex, and the pane's
-# receipt is cleared after exit.
+# receipt is cleared after a clean exit.
 set -eu
 
 rr_usage() {
@@ -53,9 +53,12 @@ rr_subcommand() {
 # A linked worktree keeps its index, refs and objects in the repository's
 # shared Git directory, outside the checkout Codex may write. Grant both real
 # directories so a session started in any worktree can stage and commit.
-# Management subcommands do not take --add-dir and open no workspace.
+# Management subcommands do not take --add-dir and open no workspace. Codex
+# refuses --add-dir on resume and fork, even naming the directories the session
+# saved, and a resumed session keeps those saved directories.
 if [ "$rr_host" = codex ]; then
-	case "$(rr_subcommand "$@")" in
+	rr_codex_subcommand=$(rr_subcommand "$@")
+	case "$rr_codex_subcommand" in
 	agents | login | logout | mcp | plugin | app-server | remote-control | app | completion | \
 		update | doctor | sandbox | debug | apply | queue | archive | delete | migrate-rollouts | \
 		migrate-nfs-db | unarchive | cloud | exec-server | features | help) ;;
@@ -75,7 +78,8 @@ if [ "$rr_host" = codex ]; then
 		rr_git_common=$(git -C "$rr_root" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) ||
 			rr_git_common=
 		rr_git_dir=$(git -C "$rr_root" rev-parse --absolute-git-dir 2>/dev/null) || rr_git_dir=
-		if [ -d "$rr_git_common" ] && [ -d "$rr_git_dir" ]; then
+		if [ "$rr_codex_subcommand" != resume ] && [ "$rr_codex_subcommand" != fork ] &&
+			[ -d "$rr_git_common" ] && [ -d "$rr_git_dir" ]; then
 			rr_git_common=$(CDPATH='' cd -- "$rr_git_common" && pwd -P)
 			rr_git_dir=$(CDPATH='' cd -- "$rr_git_dir" && pwd -P)
 			if [ "$rr_git_dir" != "$rr_git_common" ]; then
@@ -183,10 +187,16 @@ if ! command -v "$rr_agent" >/dev/null 2>&1; then
 	printf 'rexurrect-launch: %s: command not found; the receipt of this pane is kept\n' "$rr_agent" >&2
 	exit 127
 fi
-rr_status=0
+# A failed agent did not end its conversation on purpose, so its receipt
+# stays for the next restart.
 RR_HOST=$rr_host RR_HARNESS=$rr_command RR_LAUNCHER_PID=$$ RR_MODEL=$rr_model RR_EFFORT=$rr_effort \
 	REXURRECT_SERVER=$rr_server REXURRECT_STATE_DIR=$rr_state \
-	"$rr_agent" "$@" || rr_status=$?
+	"$rr_agent" "$@" || {
+		rr_status=$?
+		printf 'rexurrect-launch: %s exited with status %s; not clearing the receipt of this pane\n' \
+			"$rr_command" "$rr_status" >&2
+		exit "$rr_status"
+	}
 
 # The SessionEnd hook is capped by its host; this second attempt waits the
 # normal lock time and only clears a receipt registered under this command.
@@ -194,4 +204,3 @@ if command -v rexurrect >/dev/null 2>&1; then
 	rexurrect receipt clear --server "$rr_server" --state-dir "$rr_state" \
 		--block "$REX_BLOCK" --command "$rr_command" || exit $?
 fi
-exit "$rr_status"

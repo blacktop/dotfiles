@@ -430,7 +430,9 @@ the [Rex activity settings](https://www.superlogical.com/rex/docs/reference/mac-
   --git-common-dir` and, when different, `git rev-parse --absolute-git-dir`
   so Git can update shared metadata and the current worktree's own index/HEAD.
   `rexurrect-launch` does this for every Codex account launcher, so a session
-  started in any linked worktree can stage and commit.
+  started in any linked worktree can stage and commit. It skips `codex resume`
+  and `codex fork`, which refuse `--add-dir`; a resumed session keeps the
+  directories it saved.
 - The opt-in `pm` profile (`codex-pm`) extends `dev` with write access to the
   tmux-pm lane root, `~/.local/share/tmux-pm/worktrees`, so a PM can create,
   check and retire lanes. Workers stay on `dev`: one lane cannot write another.
