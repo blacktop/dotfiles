@@ -247,6 +247,17 @@
         ]
       }
     ],
+    "PermissionRequest": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$HOME/.agents/hooks/tether.sh\" claude",
+            "timeout": 340
+          }
+        ]
+      }
+    ],
     "PostToolUse": [
       {
         "matcher": "mcp__mcp-tts__.*",
@@ -267,6 +278,17 @@
             "type": "command",
             "command": "bash \"$HOME/.agents/hooks/notify-attention.sh\"",
             "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "idle_prompt|elicitation_dialog|agent_needs_input|auth_storage_failure",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$HOME/.agents/hooks/tether.sh\" claude",
+            "timeout": 10,
+            "async": true
           }
         ]
       }

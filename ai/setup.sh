@@ -145,6 +145,11 @@ sh "$SCRIPT_DIR/../rex/setup.sh"
 
 # Portable agent lifecycle integration, installed independently per account.
 "$SCRIPT_DIR/install-rexurrect-launch.sh"
+# Tether's CLI must run from its signed app bundle, so it is linked, not copied.
+tether_cli=/Applications/Tether.app/Contents/MacOS/tether-cli
+if [ -x "$tether_cli" ]; then
+	ln -sfn "$tether_cli" "$HOME/.local/bin/tether"
+fi
 # A fresh setup may have just created ~/.local/bin/rex in the child installer.
 PATH="$PATH:$HOME/.local/bin"
 export PATH

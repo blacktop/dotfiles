@@ -222,6 +222,29 @@ retired path, and a path reached through a symlink, such as `skills/`, is skippe
 A retired file installed from a version that was never committed is reported as
 `Kept` and left for you to remove.
 
+## Tether
+
+Tether runs beside the spoken alerts, which stay, so the two can be compared.
+Claude and Codex call `ai/hooks/tether.sh`, which runs `tether-cli hook` from
+inside `/Applications/Tether.app` (the CLI must stay in its signed bundle) and
+does nothing on a host without the app.
+
+- Approvals wait for Tether to answer from the Mac or a phone; with no answer,
+  the agent asks as usual. Claude's idle and dialog notifications go to Tether
+  without blocking.
+- Turn ends are not sent: every turn of every session, workers included, would
+  alert. Nor is Claude's `AskUserQuestion`: the hook holds the question in
+  Tether even while you are at the terminal, and Tether cannot tell whether you
+  are.
+- agy has no hooks, only the MCP server. Its `Stop` event carries a stop reason
+  but not the reply, so a normal turn end showed only `NO_TOOL_CALL`. agy has no
+  approval event, and a `PreToolUse` hook on every tool would interrupt each
+  read and edit.
+- The Tether MCP server is in Codex's template and registered by
+  `ai/mcp-setup.sh` for Claude and agy. Codex and agy give its tools 600 seconds,
+  so a question can wait for a person.
+- `ai/setup.sh` links `~/.local/bin/tether` to the app's CLI.
+
 ## Claude (`ai/claude/settings.json`)
 
 - `sandbox` runs Bash under Seatbelt: writes are limited to the workspace and

@@ -127,7 +127,7 @@ else
 
         # Remove stale entries (idempotent)
         # Node REPL is project opt-in; never inherit a global user registration.
-        for name in exa context7 ida mcp-tts node_repl node-repl; do
+        for name in exa context7 ida mcp-tts tether node_repl node-repl; do
             claude mcp remove --scope user "$name" 2>/dev/null || true
         done
 
@@ -163,6 +163,12 @@ else
         else
             warn "mcp-tts not found — skipping (go install github.com/blacktop/mcp-tts@latest)"
         fi
+
+        # Tether — HTTP server that the Tether app runs on this Mac
+        if [ -d /Applications/Tether.app ]; then
+            claude mcp add --scope user --transport http tether http://127.0.0.1:8080/mcp
+            ok "$variant: tether (http, local)"
+        fi
     done
     unset CLAUDE_CONFIG_DIR
 fi
@@ -175,7 +181,7 @@ if ! command -v agy >/dev/null 2>&1; then
     warn "agy CLI not found — skipping Antigravity MCP setup"
 else
     msg "Configuring Antigravity MCP servers..."
-    for name in exa context7 ida mcp-tts; do
+    for name in exa context7 ida mcp-tts tether; do
         agy mcp remove "$name" >/dev/null 2>&1 || true
     done
 
@@ -203,7 +209,18 @@ else
         agy mcp add "$@" mcp-tts mcp-tts >/dev/null
         ok "agy: mcp-tts (stdio)"
     fi
-    chmod 600 "$HOME/.gemini/config/mcp_config.json"
+
+    # A Tether question waits for a person, so it gets 600 s, not agy's 180 s
+    # default. `agy mcp add` has no timeout flag.
+    agy_mcp="$HOME/.gemini/config/mcp_config.json"
+    if [ -d /Applications/Tether.app ]; then
+        agy mcp add tether http://127.0.0.1:8080/mcp >/dev/null
+        agy_mcp_new=$(mktemp "$agy_mcp.XXXXXX")
+        jq '.mcpServers.tether.timeoutSeconds = 600' "$agy_mcp" >"$agy_mcp_new"
+        mv -f "$agy_mcp_new" "$agy_mcp"
+        ok "agy: tether (http, local, 600 s timeout)"
+    fi
+    chmod 600 "$agy_mcp"
 fi
 
 # ── Reminder ─────────────────────────────────────────────────────────────────
