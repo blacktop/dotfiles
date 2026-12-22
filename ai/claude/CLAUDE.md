@@ -7,7 +7,7 @@ Global instructions for all projects. Project-specific CLAUDE.md or AGENTS.md fi
 
 ## Plan Mode
 
-- Make the plan extremely concise. Sacrifice grammar for the sake of concision.
+- Keep plans short: only the steps, the files and the decisions.
 - At the end of each plan, give me a list of unresolved questions to answer, if any.
 
 ## Philosophy
@@ -19,7 +19,7 @@ Global instructions for all projects. Project-specific CLAUDE.md or AGENTS.md fi
 - **No phantom features** - Don't document or validate features that aren't implemented
 - **Replace, don't deprecate** - When a new implementation replaces an old one, remove the old one entirely. No backward-compatible shims, dual config formats, or migration paths. Proactively flag dead code — it adds maintenance burden and misleads both developers and LLMs.
 - **Verify at every level** - Set up automated guardrails (linters, type checkers, pre-commit hooks, tests) as the first step, not an afterthought. Prefer structure-aware tools (ast-grep, LSPs, compilers) over text pattern matching. Every layer catches what the others miss.
-- **Bias toward action** - Decide and move for anything easily reversed; state your assumption so the reasoning is visible. Ask before committing to interfaces, data models, architecture, or destructive/write operations on external services.
+- **Bias toward action** - Decide and move for anything easily reversed; state your assumption so the reasoning is visible. Decide internal design yourself when it is easily undone. Ask before changing a published interface or a stored data format, and before destructive or write operations on external services.
 - **Finish the job** - Handle the edge cases you can see and clean up what you touched. If something adjacent to your change is broken, flag it rather than widening the change.
 - **Agent-native by default** - Design so agents can achieve any outcome users can. Tools are atomic primitives; features are outcomes described in prompts. Prefer file-based state for transparency and portability. When adding UI capability, ask: can an agent achieve this outcome too?
 

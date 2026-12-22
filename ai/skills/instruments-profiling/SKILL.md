@@ -37,7 +37,7 @@ Use these rules:
   - `xcrun xctrace record ... --launch -- /path/App.app/Contents/MacOS/App`
 - If launching `.app`, ensure it’s the intended bundle:
   - `open -n /path/App.app`
-  - Verify with `ps -p <pid> -o comm= -o command=`
+  - Verify with `ps -p <pid> -o comm=`
 - If both `/Applications/App.app` and a local build exist, explicitly target the local build path.
 - After launch, confirm the process path before trusting the trace.
 

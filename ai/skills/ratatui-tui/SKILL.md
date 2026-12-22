@@ -20,7 +20,7 @@ description: |
 
    Or generate from the official templates repo:
    ```bash
-   cargo install --locked cargo-generate
+   cargo install cargo-generate@0.26.1 --locked
    cargo generate ratatui/templates
    ```
 
