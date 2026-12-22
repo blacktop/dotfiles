@@ -44,7 +44,7 @@ This creates `buildServer.json` in the project root:
 ```just
 setup-lsp:
     #!/usr/bin/env bash
-    set -e
+    set -euo pipefail
     if ! command -v xcode-build-server &> /dev/null; then
         echo "Installing xcode-build-server..."
         brew install xcode-build-server

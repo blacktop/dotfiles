@@ -115,13 +115,13 @@ device-build:
 # Install on connected device
 device-install:
     #!/usr/bin/env bash
-    set -e
+    set -euo pipefail
     APP_PATH=".build/DerivedData/Build/Products/Debug-iphoneos/MyApp.app"
     if [ ! -d "$APP_PATH" ]; then
         echo "Error: App not found. Run 'just ios::device-build' first"
         exit 1
     fi
-    DEVICE_ID=$(xcrun devicectl list devices 2>/dev/null | grep -m1 'iPhone' | awk '{print $NF}')
+    DEVICE_ID=$(xcrun devicectl list devices 2>/dev/null | grep -m1 'iPhone' | awk '{print $NF}' || true)
     if [ -z "$DEVICE_ID" ]; then
         echo "Error: No iPhone connected"
         exit 1
@@ -132,8 +132,8 @@ device-install:
 # Launch on device
 device-launch:
     #!/usr/bin/env bash
-    set -e
-    DEVICE_ID=$(xcrun devicectl list devices 2>/dev/null | grep -m1 'iPhone' | awk '{print $NF}')
+    set -euo pipefail
+    DEVICE_ID=$(xcrun devicectl list devices 2>/dev/null | grep -m1 'iPhone' | awk '{print $NF}' || true)
     if [ -z "$DEVICE_ID" ]; then
         echo "Error: No iPhone connected"
         exit 1
@@ -161,7 +161,7 @@ device-release:
 # Setup credentials (auto-detect Team ID)
 setup-credentials:
     #!/usr/bin/env bash
-    set -e
+    set -euo pipefail
     LOCAL_CONFIG="Apps/MyApp/Configs/Project.local.xcconfig"
     EXAMPLE_CONFIG="Apps/MyApp/Configs/Project.local.xcconfig.example"
     if [ -f "$LOCAL_CONFIG" ]; then
@@ -184,7 +184,7 @@ setup-credentials:
 # Setup Zed LSP
 setup-lsp:
     #!/usr/bin/env bash
-    set -e
+    set -euo pipefail
     if ! command -v xcode-build-server &> /dev/null; then
         brew install xcode-build-server
     fi

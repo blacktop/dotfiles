@@ -23,11 +23,11 @@ python3 ~/.agents/skills/save-session/scripts/save_session.py \
   --repo-root "$(pwd)"
 ```
 
-For Codex, you can use automatic detection:
+For Codex, pass the thread ID that Codex exports to its shell:
 
 ```bash
 python3 ~/.agents/skills/save-session/scripts/save_session.py \
-  --session-id auto \
+  --session-id "$CODEX_THREAD_ID" \
   --agent codex \
   --summary "Brief description of work done" \
   --repo-root "$(pwd)"
@@ -57,7 +57,7 @@ python3 ~/.agents/skills/save-session/scripts/save_session.py \
 - Use `/status` command within Codex
 - Copy from session picker
 - List files in `~/.codex/sessions/`
-- Or pass `--session-id auto` (uses latest `~/.codex/shell_snapshots/*.sh` filename; verify if multiple sessions are active)
+- If the variable is empty, `--session-id auto` takes the newest `~/.codex/shell_snapshots/*.sh` filename, which can belong to another running session; check it against `/status`
 
 **Resume:** `codex resume SESSION_ID`
 

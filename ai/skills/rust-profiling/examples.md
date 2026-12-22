@@ -36,21 +36,18 @@ python3 ~/.agents/skills/rust-profiling/scripts/analyze_profile.py profile.json
 ### Profile Tests
 
 ```bash
-# Build tests without running
+# Build tests without running; cargo prints each binary's path on an "Executable" line
 cargo test --profile profiling --no-run
 
-# Find the test binary
-ls target/profiling/deps/<crate>-*
-
-# Profile specific test
-samply record ./target/profiling/deps/<test-binary> --test specific_test_name
+# Profile a specific test, using the path cargo printed
+samply record <test-binary-path> --test specific_test_name
 ```
 
 ### Profile a Benchmark
 
 ```bash
-cargo bench --no-run
-samply record ./target/release/deps/<bench-binary> --bench
+cargo bench --no-run   # prints the benchmark binary's path
+samply record <bench-binary-path> --bench
 ```
 
 ## Analysis Examples

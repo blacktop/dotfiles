@@ -74,7 +74,7 @@ Justfile recipe to auto-detect Team ID from keychain:
 ```just
 setup-credentials:
     #!/usr/bin/env bash
-    set -e
+    set -euo pipefail
     LOCAL_CONFIG="Apps/MyApp/Configs/Project.local.xcconfig"
     EXAMPLE_CONFIG="Apps/MyApp/Configs/Project.local.xcconfig.example"
 

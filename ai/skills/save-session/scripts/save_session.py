@@ -75,7 +75,7 @@ def resolve_session_id(session_id: str, agent: str) -> str:
     if agent != "codex":
         raise ValueError("auto session-id is only supported for agent=codex")
 
-    env_id = os.getenv("CODEX_SESSION_ID") or os.getenv("OPENAI_CODEX_SESSION_ID")
+    env_id = os.getenv("CODEX_THREAD_ID")
     if env_id:
         return env_id
 

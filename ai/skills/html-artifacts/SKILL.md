@@ -48,7 +48,7 @@ The global ignore (`**/docs/.ai/`) keeps these directories out of git on purpose
 
 Create the parent directory if missing:
 
-```fish
+```bash
 mkdir -p docs/.ai/artifacts   # or docs/.ai/tools
 ```
 
@@ -68,7 +68,7 @@ Pick `<slug>` from the active plan, issue, or topic. Kebab-case, no spaces, no t
 
 When you finish writing the file, run a self-check before reporting done. Substitute `<path>` with the file you just wrote (either `docs/.ai/artifacts/<slug>.html` or `docs/.ai/tools/<slug>.html`):
 
-```fish
+```bash
 rg -n "<script[^>]+src=|<link[^>]+href=|src=['\"]https?://|href=['\"]https?://|url\(['\"]?https?://|@import|\bfetch\s*\(|\bimport\s*\(" <path>
 ```
 

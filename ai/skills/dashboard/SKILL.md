@@ -19,9 +19,10 @@ is restrained and consistent, not when it is decorated.
 
 - Write down the audience, the decisions they make, how often they look, and
   the device or setting (desk, phone, wall TV).
-- Ask users: what do you need to know, what will you do with it, and which
-  decisions depend on it? Never design a dashboard without talking to the
-  people who will use it.
+- Settle what the readers need to know, what they will do with it, and which
+  decisions depend on it. Take this from the request, the data and any existing
+  dashboards, and state what you assumed. Ask the user only when the answer
+  would change the design and you cannot infer it.
 - Pick the genre first, because each one follows different rules:
   - **Static or executive**: single screen, no interaction, glanceable.
   - **Analytic**: faceted views, filters, drill-down. Avoid scrolling, because

@@ -15,7 +15,6 @@ Read this only when revising `high-tide` or explaining its design.
 
 ## Design Rules
 
-- Capture before degradation is severe.
 - Prefer curated facts over full chat history.
 - Preserve rejected hypotheses and why they were rejected.
 - Make the next action concrete enough that a fresh agent can start without rediscovery.

@@ -5,7 +5,7 @@
 ### Install Samply
 
 ```bash
-cargo install --locked samply
+cargo install samply@0.13.1 --locked
 # OR
 curl --proto '=https' --tlsv1.2 -LsSf https://github.com/mstange/samply/releases/download/samply-v0.13.1/samply-installer.sh | sh
 ```

@@ -73,20 +73,17 @@ LLM changes `''` to `""`, adds type hints, restructures boolean returns.
 
 ## Verifiable Goals
 
-### Bad: Vague plan
+### Bad: Activity with no finish line
 
 "I'll review the code, identify issues, and make improvements."
 
-### Good: Incremental with checks
+### Good: A check fixed before work starts
+
+Request: "Add rate limiting to /users."
 
 ```
-Plan for rate limiting:
-1. In-memory rate limit on one endpoint
-   → verify: 11th request gets 429
-2. Extract to middleware
-   → verify: limits apply to /users and /posts
-3. Redis backend for multi-server
-   → verify: limit persists across restarts
+Done when: the 11th request to /users within a minute gets 429,
+and the existing /users tests still pass.
 ```
 
-Each step is independently verifiable and deployable.
+Limits on other endpoints, or a Redis backend for several servers, wait until someone asks for them.

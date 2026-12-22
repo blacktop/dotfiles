@@ -175,9 +175,10 @@ sandbox-exec -f profile.sb -D WORKING_DIR=/path -D HOME=$HOME /bin/echo "test"
 sandbox-exec -f profile.sb -D WORKING_DIR=/path -D HOME=$HOME \
   /path/to/application --args
 
-# Test security restrictions
+# Test security restrictions with an existing, harmless file outside the allowlist.
+# Never use a real secret: if the profile is wrong, this command prints the file.
 sandbox-exec -f profile.sb -D WORKING_DIR=/tmp -D HOME=$HOME \
-  cat ~/.ssh/id_rsa
+  cat /path/to/harmless-file
 # Expected: Operation not permitted
 ```
 
