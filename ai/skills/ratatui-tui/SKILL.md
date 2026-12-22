@@ -450,8 +450,9 @@ let status = Line::from(vec![
 [workflows/tui-review.js](workflows/tui-review.js) is a dynamic-workflow
 template for Claude Code's `Workflow` tool. It fans out one reviewer per
 TUI dimension — TEA architecture, terminal safety, styling, event handling,
-render performance — then adversarially verifies each finding before
-reporting, so only confirmed issues survive. In agents without the
+render performance — then one verifier per dimension that tries to refute
+its findings. It returns confirmed issues, findings that got no verdict, and
+any dimension whose review failed. In agents without the
 `Workflow` tool (Codex), skip the script and apply those five
 dimensions as a manual review checklist instead.
 

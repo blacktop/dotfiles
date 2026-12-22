@@ -3,9 +3,10 @@
 // to the codebase before running. Invoke via the Workflow tool with
 // args: { path: "src/" } (defaults to "src/").
 //
-// Pattern: fan-out one reviewer per TUI dimension, then adversarially
-// verify each finding as soon as its review completes (pipeline, no
-// barrier). Only verified findings are reported.
+// Pattern: fan-out one reviewer per TUI dimension, then one verifier per
+// dimension that tries to refute its findings as soon as the review completes
+// (pipeline, no barrier). A finding without a verdict is returned as unverified, and a
+// dimension whose review failed is named, so neither reads as a clean result.
 
 export const meta = {
   name: 'ratatui-tui-review',
@@ -13,7 +14,7 @@ export const meta = {
   whenToUse: 'After substantial ratatui changes or before shipping a TUI release',
   phases: [
     { title: 'Review', detail: 'one reviewer per TUI dimension' },
-    { title: 'Verify', detail: 'adversarial refutation of each finding' },
+    { title: 'Verify', detail: 'one verifier per dimension tries to refute its findings' },
   ],
 }
 
@@ -40,12 +41,22 @@ const FINDINGS = {
   },
 }
 
-const VERDICT = {
+const VERDICTS = {
   type: 'object',
-  required: ['isReal', 'reason'],
+  required: ['verdicts'],
   properties: {
-    isReal: { type: 'boolean' },
-    reason: { type: 'string' },
+    verdicts: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['index', 'isReal', 'reason'],
+        properties: {
+          index: { type: 'integer' },
+          isReal: { type: 'boolean' },
+          reason: { type: 'string' },
+        },
+      },
+    },
   },
 }
 
@@ -101,31 +112,43 @@ Read the relevant source files. Report only concrete issues with exact
 file:line locations — no speculation about code you did not read.`,
       { label: `review:${d.key}`, phase: 'Review', schema: FINDINGS },
     ),
-  (review, d) =>
-    review
-      ? parallel(
-          review.findings.map((f) => () =>
-            agent(
-              `Adversarially verify this ${d.key} finding in a ratatui codebase.
-Finding: "${f.title}" at ${f.file}:${f.line} — ${f.detail}
-Read ${f.file} and try to REFUTE it: is the code actually fine, is the
-pattern intentional, or does the issue not exist at that location?
-Default to isReal=false if you cannot confirm it from the code.`,
-              { label: `verify:${d.key}:${f.file}`, phase: 'Verify', schema: VERDICT },
-            ).then((v) => ({ ...f, dimension: d.key, verdict: v })),
-          ),
-        )
-      : [],
+  async (review, d) => {
+    if (!review) return null
+    if (!review.findings.length) return []
+    const listed = review.findings
+      .map((f, i) => `${i}. "${f.title}" at ${f.file}:${f.line} — ${f.detail}`)
+      .join('\n')
+    const result = await agent(
+      `Adversarially verify these ${d.key} findings in a ratatui codebase.
+${listed}
+For each one, read the file and try to REFUTE it: is the code actually fine,
+is the pattern intentional, or does the issue not exist at that location?
+Return one verdict per finding, with its number as index. Default to
+isReal=false if you cannot confirm it from the code.`,
+      { label: `verify:${d.key}`, phase: 'Verify', schema: VERDICTS },
+    ).catch(() => null)
+    const verdicts = new Map((result ? result.verdicts : []).map((v) => [v.index, v]))
+    return review.findings.map((f, i) => ({
+      ...f,
+      dimension: d.key,
+      verdict: verdicts.get(i) || null,
+    }))
+  },
 )
 
-const verified = results.flat().filter(Boolean)
-const confirmed = verified.filter((f) => f.verdict && f.verdict.isReal)
-const refuted = verified.length - confirmed.length
-log(`${confirmed.length} confirmed findings (${refuted} refuted)`)
+const failedDimensions = DIMENSIONS.filter((_, i) => !results[i]).map((d) => d.key)
+const findings = results.flat().filter(Boolean)
+const confirmed = findings.filter((f) => f.verdict && f.verdict.isReal)
+const unverified = findings.filter((f) => !f.verdict)
+const refuted = findings.length - confirmed.length - unverified.length
+log(`${confirmed.length} confirmed, ${refuted} refuted, ${unverified.length} unverified`)
+if (failedDimensions.length) log(`Not reviewed: ${failedDimensions.join(', ')}`)
 
 return {
   target,
   confirmed,
+  unverified,
+  failedDimensions,
   summary: {
     critical: confirmed.filter((f) => f.severity === 'critical').length,
     major: confirmed.filter((f) => f.severity === 'major').length,
