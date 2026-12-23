@@ -220,11 +220,15 @@ class LauncherTests(unittest.TestCase):
                     self.assert_resumable("codex", harness, model, effort)
 
     def test_agy_fresh_and_resume_own_the_pane(self):
-        for args in ([], ["--conversation", UUID, "--model", "gemini-4-neon-high"]):
+        for args, model in (
+            ([], "_"),
+            (["--conversation", UUID, "--model", "gemini-4-neon-high"], "gemini-4-neon-high"),
+        ):
             with self.subTest(args=args):
                 result, calls = self.launch("agy", *args, changes={"RR_TEST_AGENT_STATUS": "7"})
                 self.assertEqual(result.returncode, 7, result.stderr)
                 self.assertEqual(calls, [{"program": "agy", "host": "agy", "args": args}])
+                self.assert_resumable("agy", "agy", model, "_")
 
     def test_rex_resumes_through_the_account_wrapper(self):
         home = Path.home()
