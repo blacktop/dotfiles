@@ -41,18 +41,8 @@ This creates `buildServer.json` in the project root:
 
 ## Justfile Recipe
 
-```just
-setup-lsp:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    if ! command -v xcode-build-server &> /dev/null; then
-        echo "Installing xcode-build-server..."
-        brew install xcode-build-server
-    fi
-    echo "Generating buildServer.json..."
-    xcode-build-server config -project Apps/MyApp/MyApp.xcodeproj -scheme MyApp
-    echo "LSP setup complete! Restart Zed."
-```
+The `setup-lsp` recipe in [ios.just](../assets/templates/ios.just) installs
+xcode-build-server and generates `buildServer.json`. Restart Zed afterwards.
 
 ## Zed Settings (Optional)
 

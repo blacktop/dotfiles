@@ -70,36 +70,8 @@ settings:
 
 ## Auto-Detection Script
 
-Justfile recipe to auto-detect Team ID from keychain:
-```just
-setup-credentials:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    LOCAL_CONFIG="Apps/MyApp/Configs/Project.local.xcconfig"
-    EXAMPLE_CONFIG="Apps/MyApp/Configs/Project.local.xcconfig.example"
-
-    if [ -f "$LOCAL_CONFIG" ]; then
-        echo "Local config exists: $LOCAL_CONFIG"
-        exit 0
-    fi
-
-    echo "Finding Team ID..."
-    TEAM_ID=$(security find-certificate -c "Apple Development" -p 2>/dev/null | \
-        openssl x509 -noout -subject 2>/dev/null | \
-        grep -o 'OU=[^,]*' | cut -d= -f2 || echo "")
-
-    if [ -z "$TEAM_ID" ]; then
-        echo "Could not auto-detect Team ID"
-        echo "Copy and edit manually:"
-        echo "  cp $EXAMPLE_CONFIG $LOCAL_CONFIG"
-        exit 1
-    fi
-
-    echo "Found Team ID: $TEAM_ID"
-    cp "$EXAMPLE_CONFIG" "$LOCAL_CONFIG"
-    sed -i '' "s/YOUR_TEAM_ID_HERE/$TEAM_ID/" "$LOCAL_CONFIG"
-    echo "Created: $LOCAL_CONFIG"
-```
+The `setup-credentials` recipe in [ios.just](../assets/templates/ios.just) finds
+the Team ID in the keychain and writes `Project.local.xcconfig`.
 
 ## CI/CD Environment Variables
 
