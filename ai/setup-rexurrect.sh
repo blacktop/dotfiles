@@ -30,10 +30,9 @@ if command -v codex >/dev/null 2>&1; then
 	printf '%s\n' "$codex_help" | grep -Eq -- '(^|[[:space:]])--no-daemon([[:space:]]|$)' ||
 		die 'update Codex: --no-daemon is required (CLI 0.163.0 or newer)'
 fi
-"$script_dir/install-rexurrect-launch.sh" "$destination_root"
 
-# Receipt format 2 requires the portable plugin released as 0.2.0.
-version_filter='def compatible: (.version // "0" | split(".") | map(tonumber? // 0)) >= [0,2,0];'
+# The launcher reports to Rex only what the hooks of plugin 0.4.0 tell it.
+version_filter='def compatible: (.version // "0" | split(".") | map(tonumber? // 0)) >= [0,4,0];'
 
 for variant in claude claude-ddb claude-team; do
 	profile="$destination_root/.$variant"
@@ -65,7 +64,7 @@ for variant in claude claude-ddb claude-team; do
 		installed=$(env CLAUDE_CONFIG_DIR="$profile" claude plugin list --json)
 	fi
 	printf '%s' "$installed" | jq -e --arg plugin "$plugin" "$version_filter"'any(.[]; .id == $plugin and .scope == "user" and .enabled == true and compatible)' >/dev/null ||
-		die "$variant: compatible plugin 0.2.0 or newer is not enabled"
+		die "$variant: compatible plugin 0.4.0 or newer is not enabled"
 	printf '%s: rexurrect plugin installed and enabled\n' "$variant"
 done
 
@@ -98,7 +97,7 @@ for variant in codex codex-team codex-api; do
 		installed=$(env CODEX_HOME="$profile" codex plugin list --marketplace rexurrect --json)
 	fi
 	printf '%s' "$installed" | jq -e --arg plugin "$plugin" "$version_filter"'any(.installed[]; .pluginId == $plugin and .enabled == true and compatible)' >/dev/null ||
-		die "$variant: compatible plugin 0.2.0 or newer is not enabled"
+		die "$variant: compatible plugin 0.4.0 or newer is not enabled"
 	printf '%s: rexurrect plugin installed and enabled\n' "$variant"
 done
 
@@ -129,3 +128,7 @@ if command -v agy >/dev/null 2>&1; then
 		printf 'agy: rexurrect plugin installed and enabled\n'
 	fi
 fi
+
+# The launcher and the plugin hooks only work as a matching pair, so a plugin
+# that cannot be updated above leaves the installed launcher in place.
+"$script_dir/install-rexurrect-launch.sh" "$destination_root"

@@ -1,19 +1,131 @@
 #!/bin/sh
 # rexurrect-launch HOST COMMAND [ARGUMENTS...]
+# rexurrect-launch resume HOST COMMAND CONVERSATION MODEL EFFORT
 #
-# Runs codex, claude, omp, or agy (HOST) under the command name you typed (COMMAND)
-# so the rexurrect plugin can register the conversation against this Rex pane
-# and clear it again when the agent exits. The behaviour is documented in the
-# plugin README; the summary is: ownership markers RR_HOST, RR_HARNESS, and the
-# launcher's pid RR_LAUNCHER_PID go to the agent, nested or foreign launches
-# get blank markers, Codex runs with --no-daemon inside Rex, and the pane's
-# receipt is cleared after a clean exit.
+# The first form runs codex, claude, omp, or agy (HOST) under the command name
+# you typed (COMMAND) and stays its parent. The agent's hook names the
+# conversation on a private pipe, and the launcher tells Rex, with the Program
+# Resume Protocol (OSC 7577), to bring it back with the second form. Rex runs
+# that after a server restart if init.lua trusts it, and drops the record when
+# the launcher exits. `resume` goes through COMMAND in your own shell, so a
+# wrapper function sets up its account again. The behaviour is documented in the
+# plugin README.
 set -eu
 
 rr_usage() {
 	printf 'usage: rexurrect-launch codex|claude|omp|agy COMMAND [ARGUMENTS...]\n' >&2
+	printf '       rexurrect-launch resume HOST COMMAND CONVERSATION MODEL EFFORT\n' >&2
 	exit 2
 }
+
+# The trust rule names every word, so an absent model or effort is "_". So is one
+# that is not a plain word: the agent's tools run with fewer rights than this
+# launcher and could write to the pipe.
+rr_word_or_blank() {
+	case "$1" in
+	'' | [!A-Za-z0-9]* | *[!A-Za-z0-9._:/@-]*) printf _ ;;
+	*) printf '%s' "$1" ;;
+	esac
+}
+
+# rr_report CONVERSATION MODEL EFFORT tells Rex how to bring this launcher back.
+rr_report() {
+	rr_argv=$(
+		for rr_word in rexurrect-launch resume "$rr_host" "$rr_command" "$1" \
+			"$(rr_word_or_blank "$2")" "$(rr_word_or_blank "$3")"; do
+			printf '%s' "$rr_word" | base64 | tr -d '\n'
+			echo
+		done | paste -sd, -
+	)
+	rr_body="pid=$$:time=$(date +%s):argv=$rr_argv"
+	# printf is a builtin here, so the token never reaches a process list.
+	rr_mac=$(printf '%s:%s' "$rr_body" "$rr_token" |
+		{ sha256sum 2>/dev/null || shasum -a 256; })
+	# shellcheck disable=SC1003 # The last two bytes are ESC and a backslash.
+	printf '\033]7577;%s:mac=%s\033\\' "$rr_body" "${rr_mac%% *}" >"$rr_tty"
+}
+
+# rr_listen opens the pipe and reports the conversations hooks name on it, with
+# the model if the hook knows it. The agent gets the pipe and never the token.
+rr_listen() {
+	rr_dir=$(mktemp -d "${TMPDIR:-/tmp}/rexurrect-launch.XXXXXX")
+	RR_PIPE=$rr_dir/conversation
+	mkfifo -m 600 "$RR_PIPE"
+	# A signal must not skip the cleanup. The agent gets the same signal, and
+	# its status decides ours.
+	trap rr_close EXIT
+	trap : INT
+	trap 'exit 129' HUP
+	trap 'exit 143' TERM
+	# Opening the pipe for reading and writing never blocks and never ends.
+	while read -r rr_id rr_said && [ "$rr_id" != . ]; do
+		case "$rr_id" in '' | -* | *[!0-9a-fA-F-]*) continue ;; esac
+		rr_report "$rr_id" "${rr_said:-$rr_model}" "$rr_effort"
+	done <>"$RR_PIPE" &
+	rr_listener=$!
+	export RR_PIPE
+}
+
+# shellcheck disable=SC2329 # The EXIT trap calls it.
+rr_close() {
+	trap - EXIT
+	# Something may have emptied the temporary folder while the agent ran.
+	if [ -p "$RR_PIPE" ]; then
+		echo . 1<>"$RR_PIPE"
+	else
+		kill "$rr_listener" || :
+	fi
+	wait 2>/dev/null
+	rm -rf "$rr_dir"
+}
+
+rr_token=${OSC7577_TOKEN:-}
+unset OSC7577_TOKEN
+
+if [ "${1-}" = resume ]; then
+	[ "$#" -eq 6 ] || rr_usage
+	rr_host=$2 rr_command=$3 rr_id=$4 rr_model=$5 rr_effort=$6
+	# These words come back from a stored record: accept only a bare command.
+	case "$rr_command" in
+	[!A-Za-z0-9_]* | *[!A-Za-z0-9_.-]*) rr_usage ;;
+	esac
+	[ "$rr_model" != _ ] || rr_model=
+	[ "$rr_effort" != _ ] || rr_effort=
+	case "$rr_host" in
+	codex)
+		set -- resume "$rr_id" ${rr_model:+-m "$rr_model"} \
+			${rr_effort:+-c "model_reasoning_effort=\"$rr_effort\""}
+		;;
+	claude) set -- --resume "$rr_id" ${rr_model:+--model "$rr_model"} ${rr_effort:+--effort "$rr_effort"} ;;
+	omp) set -- --resume "$rr_id" ;;
+	agy) set -- --conversation "$rr_id" ${rr_model:+--model "$rr_model"} ;;
+	*) rr_usage ;;
+	esac
+	if [ -n "$rr_token" ] && rr_tty=$(tty); then
+		rr_listen
+		# A resume that fails never reaches the agent's hook. Report here too,
+		# so the next server restart tries the conversation again.
+		rr_report "$rr_id" "$rr_model" "$rr_effort"
+	fi
+	rr_shell=${SHELL:-/bin/sh}
+	while :; do
+		rr_status=0
+		# shellcheck disable=SC2016 # The inner shell expands its own arguments.
+		case "${rr_shell##*/}" in
+		fish) "$rr_shell" -c '$argv' "$rr_command" "$@" || rr_status=$? ;;
+		# With "exit", the shell returns the terminal it took, which it would
+		# not do if it replaced itself with the command.
+		*) "$rr_shell" -ic '"$@"; exit $?' "$rr_shell" "$rr_command" "$@" || rr_status=$? ;;
+		esac
+		# 130 is Ctrl-C: leaving the agent that way is not a failed resume.
+		case "$rr_status" in 0 | 130) exit "$rr_status" ;; esac
+		trap 'exit 130' INT
+		printf '\nrexurrect-launch: %s exited with status %s.\n' "$rr_command" "$rr_status" >&2
+		printf 'Press Enter to resume the conversation again, or Ctrl-C for a shell.\n' >&2
+		read -r _ || exit "$rr_status"
+		trap : INT
+	done
+fi
 
 [ "$#" -ge 2 ] || rr_usage
 rr_host=$1
@@ -108,23 +220,24 @@ if [ "$rr_host" = codex ]; then
 	esac
 fi
 
-# Any preset marker means a launcher or an agent session is above us;
-# Claude, Codex and agy tool shells carry CLAUDECODE, CODEX_THREAD_ID or
-# ANTIGRAVITY_CONVERSATION_ID even when the markers were filtered out. Those
-# launches, launches outside a Rex pane, and the Codex subcommands that exist
-# to talk to the shared daemon run plainly with blank markers, so hooks leave
-# the enclosing pane's receipt alone.
+# A preset RR_HOST, even a blank one, means a launcher or an agent session is
+# above us; Claude, Codex and agy tool shells carry CLAUDECODE, CODEX_THREAD_ID
+# or ANTIGRAVITY_CONVERSATION_ID even when RR_HOST was filtered out. Those
+# launches, launches outside a Rex pane or without a terminal, and the Codex
+# subcommands that exist to talk to the shared daemon run plainly with a blank
+# RR_HOST, so hooks leave the enclosing pane's record alone.
 rr_plain=0
-[ -z "${RR_HARNESS+set}${RR_HOST+set}${RR_LAUNCHER_PID+set}" ] || rr_plain=1
+[ -z "${RR_HOST+set}" ] || rr_plain=1
 [ -z "${CLAUDECODE:-}${CODEX_THREAD_ID:-}${ANTIGRAVITY_CONVERSATION_ID:-}" ] || rr_plain=1
 [ -n "${REX_BLOCK:-}" ] || rr_plain=1
+rr_tty=$(tty) || rr_plain=1
 if [ "$rr_host" = codex ]; then
 	case "$(rr_subcommand "$@")" in
 	agents | app-server | remote-control) rr_plain=1 ;;
 	esac
 fi
 if [ "$rr_plain" = 1 ]; then
-	export RR_HARNESS='' RR_HOST='' RR_LAUNCHER_PID=''
+	export RR_HOST=''
 	exec "$rr_agent" "$@"
 fi
 
@@ -145,11 +258,10 @@ if [ "$rr_host" = codex ]; then
 	[ "$rr_no_daemon" = 0 ] || set -- --no-daemon "$@"
 fi
 
-# Hook payloads omit the effort, and Claude's may omit the model, so record
-# the launch arguments as defaults. Claude uses --model/--effort; Codex uses
-# -m/--model and -c model_reasoning_effort=VALUE. The omp extension ignores both;
-# the agy hook takes only a missing model from here, because its model IDs name
-# the effort.
+# Hook payloads omit the effort, and Claude's may omit the model, so both come
+# from the launch arguments. Claude uses --model/--effort; Codex uses -m/--model
+# and -c model_reasoning_effort=VALUE. A wrapper can preset RR_MODEL and RR_EFFORT
+# to its account's defaults.
 rr_model=${RR_MODEL:-}
 rr_effort=${RR_EFFORT:-}
 rr_pending=
@@ -177,30 +289,23 @@ for rr_arg in "$@"; do
 	--config | -c) rr_pending=config ;;
 	esac
 done
+# A resume passes neither to omp, and agy's model IDs name the effort.
+case "$rr_host" in
+omp) rr_model='' rr_effort='' ;;
+agy) rr_effort='' ;;
+esac
 
-rr_server=${REXURRECT_SERVER:-"unix://$HOME/Library/Application Support/rex/server.sock"}
-rr_state=${REXURRECT_STATE_DIR:-"$HOME/Library/Application Support/rexurrect"}
-# An agent that cannot be executed, as when its binary is missing while an
-# update replaces it, runs no session: the pane's receipt still names the
-# conversation to resume, so stop here and leave it alone.
-if ! command -v "$rr_agent" >/dev/null 2>&1; then
-	printf 'rexurrect-launch: %s: command not found; the receipt of this pane is kept\n' "$rr_agent" >&2
-	exit 127
+# Under `resume`, the launcher Rex started already listens and owns the record.
+if [ -z "${RR_PIPE:-}" ]; then
+	if [ -n "$rr_token" ]; then
+		rr_listen
+	else
+		printf 'rexurrect-launch: OSC7577_TOKEN is not set, so Rex cannot resume this conversation\n' >&2
+	fi
 fi
-# A failed agent did not end its conversation on purpose, so its receipt
-# stays for the next restart.
-RR_HOST=$rr_host RR_HARNESS=$rr_command RR_LAUNCHER_PID=$$ RR_MODEL=$rr_model RR_EFFORT=$rr_effort \
-	REXURRECT_SERVER=$rr_server REXURRECT_STATE_DIR=$rr_state \
-	"$rr_agent" "$@" || {
-		rr_status=$?
-		printf 'rexurrect-launch: %s exited with status %s; not clearing the receipt of this pane\n' \
-			"$rr_command" "$rr_status" >&2
-		exit "$rr_status"
-	}
 
-# The SessionEnd hook is capped by its host; this second attempt waits the
-# normal lock time and only clears a receipt registered under this command.
-if command -v rexurrect >/dev/null 2>&1; then
-	rexurrect receipt clear --server "$rr_server" --state-dir "$rr_state" \
-		--block "$REX_BLOCK" --command "$rr_command" || exit $?
-fi
+# Not exec: Rex ties the record to this process, and an agent started by a
+# script of its own (npm's Codex, Homebrew's agy) is not the program it names.
+rr_status=0
+RR_HOST=$rr_host RR_LAUNCHER_PID=$$ "$rr_agent" "$@" || rr_status=$?
+exit "$rr_status"

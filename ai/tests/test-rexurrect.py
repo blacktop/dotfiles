@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
 """Exercise account routing through the portable rexurrect launcher."""
 
+import base64
+import hashlib
 import json
+import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -11,11 +15,30 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 FISH = shutil.which("fish")
 UUID = "01234567-89ab-4cde-8fab-0123456789ab"
+TOKEN = "stand-in-terminal-token"
+# What each account's wrapper adds before the arguments it was given.
+WRAPPER_ARGS = {
+    "codex-team": ["-c", "daybreak=true"],
+    "codex-api": [
+        *("-c", 'model="gpt-6.2-cyber"'),
+        *("-c", 'model_reasoning_effort="high"'),
+        *("-c", "daybreak=true"),
+    ],
+}
+# One record of the Program Resume Protocol, OSC 7577.
+RECORD = re.compile(
+    r"\x1b\]7577;(pid=\d+:time=\d+:argv=([A-Za-z0-9+/=,]+)):mac=([0-9a-f]{64})\x1b\\"
+)
 
-STUB = r"""#!/usr/bin/python3
+# Apple's /usr/bin/python3 starts three times slower than the one running this.
+STUB = f"#!{sys.executable}" + r"""
 import json, os, sys
 from pathlib import Path
 name, args = Path(sys.argv[0]).name, sys.argv[1:]
+if name == "tty":
+    # A file stands in for the terminal, so no test needs a real one.
+    print(os.environ["RR_TEST_TTY"] or "not a tty")
+    sys.exit(0 if os.environ["RR_TEST_TTY"] else 1)
 if name == "security":
     token = os.environ.get("RR_TEST_GH_TOKEN", "")
     if not token:
@@ -29,72 +52,83 @@ if name == "jq":
                        str(Path.home() / ".claude-team/settings.json"))
     print(os.environ[{'.model // ""': "RR_TEST_MODEL", '.effortLevel // ""': "RR_TEST_EFFORT"}[args[1]]])
     sys.exit(0)
-entry = {"program": name, "args": args}
-if name in ("claude", "codex"):
+entry = {"program": name, "args": args, "host": os.environ.get("RR_HOST", "")}
+if name != "agy":
     entry["route"] = os.environ.get("CLAUDE_CONFIG_DIR" if name == "claude" else "CODEX_HOME", "")
-if name in ("claude", "codex", "agy"):
-    entry["harness"] = os.environ.get("RR_HARNESS", "")
-    entry["host"] = os.environ.get("RR_HOST", "")
-    entry["launcher_pid"] = bool(os.environ.get("RR_LAUNCHER_PID", ""))
-    entry["model"] = os.environ.get("RR_MODEL", "")
-    entry["effort"] = os.environ.get("RR_EFFORT", "")
 with open(os.environ["RR_TEST_LOG"], "a") as stream:
     stream.write(json.dumps(entry) + "\n")
-sys.exit(int(os.environ.get("RR_TEST_CLEAR_STATUS" if name == "rexurrect" else "RR_TEST_AGENT_STATUS", "0")))
+for secret in ("OSC7577_TOKEN", "RR_TEST_SECRET") if name == "agy" else ("OSC7577_TOKEN",):
+    if os.environ.get(secret):
+        sys.exit("the agent can read " + secret)
+if os.environ.get("RR_PIPE") and entry["host"]:
+    assert os.environ["RR_LAUNCHER_PID"] == str(os.getppid())
+    # The plugin's hook names the conversation this way.
+    pipe = os.open(os.environ["RR_PIPE"], os.O_RDWR)
+    os.write(pipe, (os.environ["RR_TEST_CONVERSATION"] + "\n").encode())
+sys.exit(int(os.environ.get("RR_TEST_AGENT_STATUS", "0")))
 """
 
-DRIVER = """function _claude_patch_ctf
+# The fish configuration of these tests, in place of the user's.
+CONFIG = """set -gx PATH "$RR_TEST_BIN" /usr/bin /bin
+function _claude_patch_ctf
 end
 for name in codex codex-team codex-api claude claude-ddb claude-team agy
     source "$RR_TEST_ROOT/fish/functions/$name.fish"
 end
-set -l rr_command $argv[1]
-set -e argv[1]
-$rr_command $argv
-exit $status
 """
 
 
-class RexReceiptTests(unittest.TestCase):
-    def setUp(self):
-        self.assertIsNotNone(FISH, "fish must be installed")
-        self.temp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.temp.cleanup)
-        self.scratch = Path(self.temp.name)
-        result = subprocess.run(
-            ["sh", str(ROOT / "ai/install-rexurrect-launch.sh"), str(self.scratch)],
-            capture_output=True,
-            text=True,
-            check=False,
+class LauncherTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        assert FISH, "fish must be installed"
+        temp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(temp.cleanup)
+        cls.scratch = Path(temp.name)
+        subprocess.run(
+            ["sh", str(ROOT / "ai/install-rexurrect-launch.sh"), str(cls.scratch)], check=True
         )
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.bin = self.scratch / ".local/bin"
-        self.assertTrue((self.bin / "rexurrect-launch").is_file())
-        for name in ("security", "jq", "rexurrect", "claude", "codex", "agy"):
-            binary = self.bin / name
+        cls.bin = cls.scratch / ".local/bin"
+        for name in ("tty", "security", "jq", "claude", "codex", "agy"):
+            binary = cls.bin / name
             binary.write_text(STUB)
             binary.chmod(0o755)
-        self.driver = self.scratch / "driver.fish"
-        self.driver.write_text(DRIVER)
-        self.log = self.scratch / "calls.jsonl"
-        self.environment = {
+        config = cls.scratch / "config/fish/config.fish"
+        config.parent.mkdir(parents=True)
+        config.write_text(CONFIG)
+        cls.log = cls.scratch / "calls.jsonl"
+        cls.terminal = cls.scratch / "terminal"
+        cls.environment = {
             "HOME": str(Path.home()),
-            "PATH": f"{self.bin}:/usr/bin:/bin",
+            "PATH": f"{cls.bin}:/usr/bin:/bin",
             "RR_TEST_ROOT": str(ROOT),
-            "RR_TEST_LOG": str(self.log),
-            "RR_TEST_MODEL": "claude-fable-5-1[1m]",
+            "RR_TEST_BIN": str(cls.bin),
+            "RR_TEST_LOG": str(cls.log),
+            "RR_TEST_TTY": str(cls.terminal),
+            "RR_TEST_CONVERSATION": UUID,
+            "RR_TEST_MODEL": "claude-fable-5-1",
             "RR_TEST_EFFORT": "xhigh",
+            "RR_TEST_SECRET": "stand-in",
             "REX_BLOCK": "block:" + UUID,
-            "REXURRECT_SERVER": "unix:///private/tmp/rex-receipt-test.sock",
-            "REXURRECT_STATE_DIR": str(self.scratch / "state"),
+            "OSC7577_TOKEN": TOKEN,
+            "SHELL": FISH,
+            "TMPDIR": str(cls.scratch),
+            "XDG_CONFIG_HOME": str(cls.scratch / "config"),
+            "XDG_DATA_HOME": str(cls.scratch / "data"),
         }
 
     def launch(self, *args, changes=None, cwd=None):
+        # The launcher's `resume` starts a wrapper the same way.
+        return self.run_command([FISH, "-c", "$argv", *args], changes=changes, cwd=cwd)
+
+    def run_command(self, command, changes=None, cwd=None):
         self.log.write_text("")
+        self.terminal.write_text("")
         result = subprocess.run(
-            [FISH, "--no-config", str(self.driver), *args],
+            command,
             env=self.environment | (changes or {}),
             cwd=cwd,
+            stdin=subprocess.DEVNULL,
             capture_output=True,
             text=True,
             timeout=15,
@@ -102,26 +136,26 @@ class RexReceiptTests(unittest.TestCase):
         )
         return result, [json.loads(line) for line in self.log.read_text().splitlines()]
 
-    def cleared(self, harness):
-        return {
-            "program": "rexurrect",
-            "args": [
-                "receipt",
-                "clear",
-                "--server",
-                self.environment["REXURRECT_SERVER"],
-                "--state-dir",
-                self.environment["REXURRECT_STATE_DIR"],
-                "--block",
-                "block:" + UUID,
-                "--command",
-                harness,
-            ],
-        }
+    def reported(self):
+        """Return the command Rex was last told to run again, or None."""
+        written = self.terminal.read_text()
+        if not written:
+            return None
+        record = RECORD.fullmatch(written)
+        self.assertIsNotNone(record, repr(written))
+        body, argv, mac = record.groups()
+        self.assertEqual(hashlib.sha256(f"{body}:{TOKEN}".encode()).hexdigest(), mac)
+        return [base64.b64decode(word).decode() for word in argv.split(",")]
+
+    def assert_resumable(self, host, command, model, effort):
+        self.assertEqual(
+            self.reported(),
+            ["rexurrect-launch", "resume", host, command, UUID, model, effort],
+        )
 
     def test_claude_routing_and_explicit_overrides(self):
         for harness, args, route, model, effort in (
-            ("claude", [], "", "claude-fable-5-1[1m]", "xhigh"),
+            ("claude", [], "", "claude-fable-5-1", "xhigh"),
             (
                 "claude-ddb",
                 ["--model", "claude-opus-4-8", "--effort", "high"],
@@ -129,15 +163,15 @@ class RexReceiptTests(unittest.TestCase):
                 "claude-opus-4-8",
                 "high",
             ),
-            # A fresh launch records the account's own settings as defaults.
+            # A fresh launch reports the account's own settings as defaults.
             (
                 "claude-team",
                 [],
                 str(Path.home() / ".claude-team"),
-                "claude-fable-5-1[1m]",
+                "claude-fable-5-1",
                 "xhigh",
             ),
-            # The line rexurrect replays after a restart keeps its model and effort.
+            # What a resume runs keeps its model and effort.
             (
                 "claude-team",
                 ["--resume", UUID, "--model", "claude-mythos-5-2", "--effort", "high"],
@@ -147,33 +181,21 @@ class RexReceiptTests(unittest.TestCase):
             ),
         ):
             with self.subTest(harness=harness, args=args):
-                result, calls = self.launch(harness, *args)
-                self.assertEqual(result.returncode, 0, result.stderr)
+                result, calls = self.launch(harness, *args, changes={"RR_TEST_AGENT_STATUS": "7"})
+                self.assertEqual(result.returncode, 7, result.stderr)
                 self.assertEqual(
-                    calls,
-                    [
-                        {
-                            "program": "claude",
-                            "host": "claude",
-                            "launcher_pid": True,
-                            "args": args,
-                            "route": route,
-                            "harness": harness,
-                            "model": model,
-                            "effort": effort,
-                        },
-                        self.cleared(harness),
-                    ],
+                    calls, [{"program": "claude", "host": "claude", "args": args, "route": route}]
                 )
+                self.assert_resumable("claude", harness, model, effort)
 
     def test_codex_fresh_and_resume_preserve_account_and_status(self):
-        for harness, route in (
-            ("codex", ""),
-            ("codex-team", str(Path.home() / ".codex-team")),
-            ("codex-api", str(Path.home() / ".codex-api")),
+        for harness, route, effort in (
+            ("codex", "", "_"),
+            ("codex-team", str(Path.home() / ".codex-team"), "_"),
+            ("codex-api", str(Path.home() / ".codex-api"), "high"),
         ):
             for args, model in (
-                ([], ""),
+                ([], "_"),
                 (
                     ["resume", UUID, "-m", "astra-cyber-preview", "two words"],
                     "astra-cyber-preview",
@@ -190,39 +212,50 @@ class RexReceiptTests(unittest.TestCase):
                             {
                                 "program": "codex",
                                 "host": "codex",
-                                "launcher_pid": True,
-                                "args": ["--no-daemon", *args],
+                                "args": ["--no-daemon", *WRAPPER_ARGS.get(harness, []), *args],
                                 "route": route,
-                                "harness": harness,
-                                "model": model,
-                                "effort": "",
                             },
                         ],
                     )
+                    self.assert_resumable("codex", harness, model, effort)
 
     def test_agy_fresh_and_resume_own_the_pane(self):
-        for args, model in (
-            ([], ""),
-            # The line rexurrect replays after a restart; the model ID names the effort.
-            (["--conversation", UUID, "--model", "gemini-4-neon-high"], "gemini-4-neon-high"),
-        ):
+        for args in ([], ["--conversation", UUID, "--model", "gemini-4-neon-high"]):
             with self.subTest(args=args):
                 result, calls = self.launch("agy", *args, changes={"RR_TEST_AGENT_STATUS": "7"})
                 self.assertEqual(result.returncode, 7, result.stderr)
+                self.assertEqual(calls, [{"program": "agy", "host": "agy", "args": args}])
+
+    def test_rex_resumes_through_the_account_wrapper(self):
+        home = Path.home()
+        resume = [str(self.bin / "rexurrect-launch"), "resume"]
+        for host, command, model, effort, route, args in (
+            (
+                "claude",
+                "claude-team",
+                "claude-mythos-5-2",
+                "high",
+                str(home / ".claude-team"),
+                ["--resume", UUID, "--model", "claude-mythos-5-2", "--effort", "high"],
+            ),
+            (
+                "codex",
+                "codex-team",
+                "_",
+                "_",
+                str(home / ".codex-team"),
+                ["--no-daemon", *WRAPPER_ARGS["codex-team"], "resume", UUID],
+            ),
+        ):
+            with self.subTest(command=command):
+                result, calls = self.run_command([*resume, host, command, UUID, model, effort])
+                self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(
-                    calls,
-                    [
-                        {
-                            "program": "agy",
-                            "host": "agy",
-                            "launcher_pid": True,
-                            "args": args,
-                            "harness": "agy",
-                            "model": model,
-                            "effort": "",
-                        },
-                    ],
+                    calls, [{"program": host, "host": host, "args": args, "route": route}]
                 )
+                self.assert_resumable(host, command, model, effort)
+        result, calls = self.run_command([*resume, "vim", "vim", "x", "_", "_"])
+        self.assertEqual((result.returncode, calls), (2, []), result.stderr)
 
     def test_codex_in_a_linked_worktree_can_write_its_git_metadata(self):
         repo = (self.scratch / "repo").resolve()
@@ -241,10 +274,10 @@ class RexReceiptTests(unittest.TestCase):
             (
                 "codex-team",
                 ["-m", "astra", "resume", UUID],
-                ["--no-daemon", "-m", "astra", "resume", UUID],
+                ["--no-daemon", *WRAPPER_ARGS["codex-team"], "-m", "astra", "resume", UUID],
             ),
             ("codex", ["fork", UUID], ["--no-daemon", "fork", UUID]),
-            ("codex-api", [], ["--no-daemon", *grants]),
+            ("codex-api", [], ["--no-daemon", *grants, *WRAPPER_ARGS["codex-api"]]),
             ("codex", ["mcp", "list"], ["--no-daemon", "mcp", "list"]),
         ):
             with self.subTest(harness=harness, args=args):
@@ -283,7 +316,7 @@ class RexReceiptTests(unittest.TestCase):
         ]
         for harness, args, expected, changes in (
             ("codex", ["resume", UUID], ["--no-daemon", *overrides, "resume", UUID], {}),
-            ("codex-team", [], ["--no-daemon", *overrides], {}),
+            ("codex-team", [], ["--no-daemon", *overrides, *WRAPPER_ARGS["codex-team"]], {}),
             # A nested launch runs plainly but its shells still need gh.
             ("codex", ["exec", "hi"], [*overrides, "exec", "hi"], {"CLAUDECODE": "1"}),
             # Management subcommands open no workspace and run no agent shell.
@@ -306,7 +339,7 @@ class RexReceiptTests(unittest.TestCase):
                 self.assertEqual(calls[0]["args"], ["--no-daemon"])
                 self.assertIn(reason, result.stderr)
 
-    def test_nested_and_conflicting_launches_do_not_claim_receipts(self):
+    def test_other_launches_leave_the_pane_alone(self):
         for harness in ("claude", "claude-ddb", "claude-team", "codex", "codex-team", "agy"):
             for changes in (
                 {"CLAUDECODE": "1"},
@@ -314,44 +347,31 @@ class RexReceiptTests(unittest.TestCase):
                 # agy sets this in its tool shells.
                 {"ANTIGRAVITY_CONVERSATION_ID": UUID},
                 {"RR_HOST": ""},
-                {"RR_HARNESS": ""},
                 {"RR_HOST": "claude"},
-                {"RR_HARNESS": "another-account"},
+                # Outside a Rex pane, and without a terminal.
+                {"REX_BLOCK": ""},
+                {"RR_TEST_TTY": ""},
             ):
                 with self.subTest(harness=harness, changes=changes):
                     result, calls = self.launch(harness, "two words", changes=changes)
                     self.assertEqual(result.returncode, 0, result.stderr)
                     self.assertEqual(len(calls), 1)
-                    self.assertEqual(calls[0]["args"], ["two words"])
-                    self.assertEqual(calls[0]["harness"], "")
+                    self.assertEqual(
+                        calls[0]["args"], [*WRAPPER_ARGS.get(harness, []), "two words"]
+                    )
                     self.assertEqual(calls[0]["host"], "")
-                    self.assertFalse(calls[0]["launcher_pid"])
+                    self.assertIsNone(self.reported())
 
-    def test_the_rex_block_alone_names_the_pane(self):
-        # Terminals of older Rex servers also name their session; it is not used.
-        for harness in ("claude", "codex"):
-            with self.subTest(harness=harness, rex_session=True):
-                result, calls = self.launch(harness, changes={"REX_SESSION": "session:" + UUID})
-                self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertEqual(calls[0]["harness"], harness)
-                self.assertEqual(calls[-1], self.cleared(harness))
-        # Outside a Rex pane the agent runs plainly and no receipt is cleared.
-        for harness in ("claude", "codex"):
-            with self.subTest(harness=harness, rex_block=False):
-                result, calls = self.launch(harness, "two words", changes={"REX_BLOCK": ""})
-                self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertEqual(len(calls), 1)
-                self.assertEqual(calls[0]["args"], ["two words"])
-                self.assertEqual(calls[0]["harness"], "")
-                self.assertEqual(calls[0]["model"], "")
-                self.assertFalse(calls[0]["launcher_pid"])
-
-    def test_manual_accounts_keep_their_route(self):
+    def test_manual_accounts_keep_their_route_and_leave_the_pane_alone(self):
         for harness, changes, route in (
-            ("codex-api", {}, str(Path.home() / ".codex-api")),
             (
                 "claude",
-                {"CLAUDE_CONFIG_DIR": "/private/tmp/custom-claude"},
+                {
+                    "CLAUDE_CONFIG_DIR": "/private/tmp/custom-claude",
+                    "RR_HOST": "claude",
+                    # This route skips the launcher, which would drop the terminal's token.
+                    "OSC7577_TOKEN": "",
+                },
                 "/private/tmp/custom-claude",
             ),
             (
@@ -361,69 +381,12 @@ class RexReceiptTests(unittest.TestCase):
             ),
         ):
             with self.subTest(harness=harness):
-                result, calls = self.launch(
-                    harness,
-                    "--help",
-                    changes=changes
-                    | {
-                        "RR_HOST": "codex",
-                        "RR_HARNESS": "codex-team",
-                        "RR_LAUNCHER_PID": "12345",
-                    },
-                )
+                result, calls = self.launch(harness, "--help", changes=changes)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(len(calls), 1)
                 self.assertEqual(calls[0]["route"], route)
-                self.assertEqual(calls[0]["harness"], "")
                 self.assertEqual(calls[0]["host"], "")
-                self.assertFalse(calls[0]["launcher_pid"])
-
-    def test_cleanup_failure_and_missing_binary(self):
-        for harness in ("claude", "codex-team"):
-            with self.subTest(harness=harness):
-                result, calls = self.launch(harness, changes={"RR_TEST_CLEAR_STATUS": "8"})
-                self.assertEqual(result.returncode, 8, result.stderr)
-                self.assertEqual(calls[-1], self.cleared(harness))
-        (self.bin / "rexurrect").unlink()
-        result, calls = self.launch("codex-team")
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual([call["program"] for call in calls], ["codex"])
-
-    def test_a_failed_agent_keeps_the_receipt(self):
-        # Resumes that fail at boot (Codex before the network is up, Claude
-        # killed with 137) must stay resumable on the next restart.
-        for harness, program in (("claude", "claude"), ("codex-team", "codex"), ("agy", "agy")):
-            for status in ("1", "137"):
-                with self.subTest(harness=harness, status=status):
-                    result, calls = self.launch(harness, changes={"RR_TEST_AGENT_STATUS": status})
-                    self.assertEqual(result.returncode, int(status), result.stderr)
-                    self.assertIn(
-                        f"rexurrect-launch: {harness} exited with status {status}; "
-                        "not clearing the receipt of this pane",
-                        result.stderr,
-                    )
-                    self.assertEqual([call["program"] for call in calls], [program])
-
-    def test_an_agent_that_cannot_start_keeps_the_receipt(self):
-        plain_file = self.scratch / "not-executable"
-        plain_file.write_text(STUB)
-        plain_file.chmod(0o644)
-        for variable, harness in (
-            ("REXURRECT_CLAUDE", "claude"),
-            ("REXURRECT_CODEX", "codex-team"),
-            ("REXURRECT_AGY", "agy"),
-        ):
-            for agent in (str(self.scratch / "missing"), str(plain_file), "rr-no-such-agent"):
-                with self.subTest(harness=harness, agent=agent):
-                    result, calls = self.launch(harness, changes={variable: agent})
-                    self.assertEqual(result.returncode, 127, result.stderr)
-                    self.assertIn(
-                        f"rexurrect-launch: {agent}: command not found; "
-                        "the receipt of this pane is kept",
-                        result.stderr,
-                    )
-                    # No session ran, so the receipt must not be cleared.
-                    self.assertEqual(calls, [])
+                self.assertIsNone(self.reported())
 
 
 if __name__ == "__main__":

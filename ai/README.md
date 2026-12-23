@@ -142,13 +142,12 @@ agy approvals are not spoken; once agy adds one, run `notify-attention.sh` from
 it. The guard hooks and the dedicated GitHub token that Claude and Codex get do
 not apply to `agy`.
 
-The `agy` fish function runs agy through `rexurrect-launch`, so the Rex pane
-owns the conversation and rexurrect can resume it after a restart.
-`ai/setup-rexurrect.sh` installs the rexurrect plugin into agy once the
-installed `rexurrect` accepts `--host agy`. agy installs a plugin by copying a
-folder, so the script copies `plugins/rexurrect` from the rexurrect checkout
-beside dotfiles (`../rex-resurrect`, or `$REXURRECT_CHECKOUT`) and installs it
-again whenever agy's copy differs from it.
+The `agy` fish function runs agy through `rexurrect-launch`, so Rex can resume
+the conversation after a restart. `ai/setup-rexurrect.sh` installs the rexurrect
+plugin into agy once the installed `rexurrect` accepts `--host agy`. agy installs
+a plugin by copying a folder, so the script copies `plugins/rexurrect` from the
+rexurrect checkout beside dotfiles (`../rex-resurrect`, or `$REXURRECT_CHECKOUT`)
+and installs it again whenever agy's copy differs from it.
 
 # Agent permissions
 
@@ -361,10 +360,11 @@ does nothing on a host without the app.
   and clicking it focuses that block or pane. Claude and agy run hooks in their
   own process, so `REX_BLOCK` names their Rex block; the hook accepts it only
   when it runs under that block's terminal process, because a daemon or tmux
-  server started in another block inherits that block's `REX_BLOCK`. Codex runs
-  hooks in a shared daemon, so it relies on a unique rexurrect receipt, then on
-  the one pane in the session's directory running `codex`. Several such panes
-  are listed rather than guessed. Claude and agy fall back to the same receipt,
+  server started in another block inherits that block's `REX_BLOCK`. The same
+  holds for a Codex that `rexurrect-launch` started, which has `RR_HOST=codex`.
+  Any other Codex runs hooks in a shared daemon, so it relies on a unique
+  rexurrect receipt, then on the one pane in the session's directory running
+  `codex`. Several such panes are listed rather than guessed. Claude and agy fall back to the same receipt,
   then to `TMUX_PANE`. A notification with no resolved block or pane says so
   and has no click target. Voice never switches, attaches or detaches a tmux
   client. Install the updated signed Voice app and CLI together, approve

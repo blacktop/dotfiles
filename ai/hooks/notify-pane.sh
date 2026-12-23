@@ -10,10 +10,11 @@ set -euo pipefail
 # The hook JSON arrives on stdin. MESSAGE defaults to the text an mcp-tts call
 # spoke: tool_input.text, or for agy, whose MCP calls all go through
 # call_mcp_tool, toolCall.args.Arguments.text when ServerName is mcp-tts.
-# A click goes to the agent's Rex block or tmux pane. Claude and agy name their
-# own block through REX_BLOCK once process ancestry confirms it; otherwise a
-# unique Rexurrect receipt wins, then the tmux pane. Codex's shared daemon
-# environment does not prove pane ownership; ambiguous matches are never guessed.
+# A click goes to the agent's Rex block or tmux pane. Claude, agy and a Codex that
+# rexurrect-launch started name their own block through REX_BLOCK once process
+# ancestry confirms it; otherwise a unique Rexurrect receipt wins, then the tmux
+# pane. Codex's shared daemon environment does not prove pane ownership;
+# ambiguous matches are never guessed.
 max_message_chars=240
 max_details_bytes=$((8 * 1024 * 1024))
 
@@ -100,12 +101,13 @@ descends_from() {
 	return 1
 }
 # Claude and agy run hooks in their own process, so REX_BLOCK usually names
-# their block. A daemon or tmux server started in another block inherits that
-# block's REX_BLOCK, so accept it only when this hook runs under the block's
-# terminal process.
+# their block. So does Codex when rexurrect-launch starts it, which sets RR_HOST
+# and keeps it off the shared daemon. A daemon or tmux server started in another
+# block inherits that block's REX_BLOCK, so accept it only when this hook runs
+# under the block's terminal process.
 resolve_own_rex() {
 	local block=${REX_BLOCK:-} server=${REX_SERVER:-$rex_server} root session
-	[[ $family == claude || $family == agy ]] || return 0
+	[[ $family != codex || ${RR_HOST:-} == codex ]] || return 0
 	[[ $block =~ ^block:${uuid}$ ]] || return 0
 	case "$server" in unix:///*) ;; *) return 0 ;; esac
 	root=$(rex_at "$server" block call process -b "$block" -s "$block" 2>/dev/null |
