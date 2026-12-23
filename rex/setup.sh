@@ -46,3 +46,19 @@ for variant in codex codex-team codex-api; do
 	[ -d "$profile" ] || continue
 	env CODEX_HOME="$profile" "$binary" skill setup --agent codex
 done
+
+# A machine with Rex rules of its own keeps its file.
+source=$(CDPATH='' cd -- "$(dirname "$0")" && pwd)/init.lua
+config="$HOME/.config/rex/init.lua"
+if [ -e "$config" ] && [ ! -L "$config" ] && ! cmp -s "$source" "$config"; then
+	printf 'Kept existing %s; it differs from %s.\n' "$config" "$source"
+	exit 0
+fi
+mkdir -p "$HOME/.config/rex"
+ln -sfn "$source" "$config"
+printf 'Linked Rex configuration at %s\n' "$config"
+# An error anywhere in this file makes Rex trust none of its resume rules.
+if ! report=$("$binary" config check "$config" 2>&1); then
+	printf 'Rex rejects %s:\n%s\n' "$config" "$report" >&2
+	exit 1
+fi
