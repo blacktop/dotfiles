@@ -416,12 +416,19 @@ configure_textedit() {
 }
 
 configure_updates() {
-	sudo_defaults_write /Library/Preferences/com.apple.SoftwareUpdate AutomaticCheckEnabled -bool true
+	# macOS can delete the AutomaticCheckEnabled key, so use Apple's own switch.
+	sudo_run /usr/sbin/softwareupdate --schedule on
 	sudo_defaults_write /Library/Preferences/com.apple.SoftwareUpdate AutomaticDownload -bool true
 	sudo_defaults_write /Library/Preferences/com.apple.SoftwareUpdate AutomaticallyInstallMacOSUpdates -bool true
 	sudo_defaults_write /Library/Preferences/com.apple.SoftwareUpdate ConfigDataInstall -bool true
 	sudo_defaults_write /Library/Preferences/com.apple.SoftwareUpdate CriticalUpdateInstall -bool true
-	defaults_write com.apple.commerce AutoUpdate -bool true
+	sudo_defaults_write /Library/Preferences/com.apple.commerce AutoUpdate -bool true
+
+	check_security_setting 'Update checks' 'turned on' \
+		'Review System Settings > General > Software Update.' /usr/sbin/softwareupdate --schedule
+	check_security_setting 'App Store updates' 1 \
+		'Review System Settings > General > Software Update.' \
+		/usr/bin/defaults read /Library/Preferences/com.apple.commerce AutoUpdate
 }
 
 check_security_setting() {

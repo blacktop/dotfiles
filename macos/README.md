@@ -15,7 +15,8 @@ The main dotfiles installer offers this with a default-No Gum prompt.
 does not include it. The hardening flow enables the application firewall and
 stealth mode, requests immediate screen locking, shows filename extensions,
 defaults new documents to local storage, and reuses the automatic-update
-settings. Existing firewall exceptions and sharing services are preserved.
+settings, reading back update checks and App Store updates. Existing firewall
+exceptions and sharing services are preserved.
 
 Changing screen locking may require your login password at Apple's own prompt.
 Unattended runs report that step incomplete if it still needs authentication.
@@ -29,6 +30,6 @@ stricter firewall rules, and Full Security in macOS Recovery. These choices can
 affect remote access, development tools, and recovery.
 
 [Stronghold](https://github.com/alichtman/stronghold) inspired the review, but its
-legacy service commands and metadata deletion are not used. For broader,
+service changes and metadata deletion are not used. For broader,
 version-specific baselines, see the maintained
 [macOS Security Compliance Project](https://pages.nist.gov/macos_security/).

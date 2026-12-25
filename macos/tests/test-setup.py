@@ -425,6 +425,46 @@ printf 'incomplete:%d\\n' "$INCOMPLETE_COUNT"
         self.assertIn("Immediately", result.stderr)
         self.assertFalse(any("-password" in call for call in self.calls))
 
+    def test_updates_are_set_machine_wide_and_read_back(self):
+        result = self.run_script(
+            """
+MODE=all
+SCHEDULE=off
+STORE=0
+function /usr/sbin/softwareupdate {
+    [[ "$1" == --schedule ]] || return 99
+    if [[ -n "${2:-}" ]]; then SCHEDULE=$2; return 0; fi
+    printf 'Automatic checking for updates is turned %s\\n' "$SCHEDULE"
+}
+function /usr/bin/defaults {
+    case "$1 $2 $3" in
+    'write /Library/Preferences/com.apple.commerce AutoUpdate') STORE=1 ;;
+    'read /Library/Preferences/com.apple.commerce AutoUpdate') printf '%s\\n' "$STORE" ;;
+    'write /Library/Preferences/com.apple.SoftwareUpdate '*) ;;
+    *) return 99 ;;
+    esac
+}
+sudo_run() {
+    printf '%s\\n' "$*" >> "$TEST_CALLS"
+    "$@"
+}
+run_section Updates 'Working updates' configure_updates
+SCHEDULE=off
+STORE=1
+sudo_run() { :; }
+run_section Schedule 'Checking stays off' configure_updates
+SCHEDULE=on
+STORE=0
+run_section Store 'App Store updates stay off' configure_updates
+printf 'counts:%d:%d:%d\\n' "$APPLIED_COUNT" "$SKIPPED_COUNT" "$INCOMPLETE_COUNT"
+"""
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("/usr/sbin/softwareupdate --schedule on", self.calls)
+        self.assertIn("counts:1:0:2", result.stdout)
+        self.assertIn("Update checks not verified", result.stderr)
+        self.assertIn("App Store updates not verified", result.stderr)
+
     def test_failed_status_cannot_pass_from_its_output(self):
         result = self.run_script(
             """
