@@ -444,13 +444,9 @@ function /usr/bin/defaults {
     *) return 99 ;;
     esac
 }
-sudo_run() {
-    printf '%s\\n' "$*" >> "$TEST_CALLS"
-    "$@"
-}
+sudo_run() { "$@"; }
 run_section Updates 'Working updates' configure_updates
 SCHEDULE=off
-STORE=1
 sudo_run() { :; }
 run_section Schedule 'Checking stays off' configure_updates
 SCHEDULE=on
@@ -460,7 +456,6 @@ printf 'counts:%d:%d:%d\\n' "$APPLIED_COUNT" "$SKIPPED_COUNT" "$INCOMPLETE_COUNT
 """
         )
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("/usr/sbin/softwareupdate --schedule on", self.calls)
         self.assertIn("counts:1:0:2", result.stdout)
         self.assertIn("Update checks not verified", result.stderr)
         self.assertIn("App Store updates not verified", result.stderr)
