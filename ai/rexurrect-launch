@@ -7,9 +7,9 @@
 # conversation on a private pipe, and the launcher tells Rex, with the Program
 # Resume Protocol (OSC 7577), to bring it back with the second form. Rex runs
 # that after a server restart if init.lua trusts it, and drops the record when
-# the launcher exits. `resume` goes through COMMAND in your own shell, so a
-# wrapper function sets up its account again. The behaviour is documented in the
-# plugin README.
+# the launcher exits. `resume` goes through COMMAND in the shell that defines it,
+# so a wrapper function sets up its account again. The behaviour is documented in
+# the plugin README.
 set -eu
 
 rr_usage() {
@@ -79,6 +79,17 @@ rr_close() {
 	rm -rf "$rr_dir"
 }
 
+# rr_defines SHELL COMMAND: does SHELL's configuration make COMMAND a function?
+# Yes is status 42, because a configuration that starts another shell ends with 0.
+rr_defines() {
+	# shellcheck disable=SC2016 # The inner shell expands its own arguments.
+	case "${1##*/}" in
+	fish) "$1" -c 'functions -q $argv; and exit 42' "$2" ;;
+	*) "$1" -ic 'typeset -f "$1" && exit 42; exit 1' "$1" "$2" ;;
+	esac </dev/null >/dev/null 2>&1 && return 1
+	[ $? -eq 42 ]
+}
+
 rr_token=${OSC7577_TOKEN:-}
 unset OSC7577_TOKEN
 
@@ -107,7 +118,16 @@ if [ "${1-}" = resume ]; then
 		# so the next server restart tries the conversation again.
 		rr_report "$rr_id" "$rr_model" "$rr_effort"
 	fi
+	# The login shell may not be the one you type in. Without your function,
+	# COMMAND could be the plain agent, which would start without its account.
+	# Homebrew's folder may be missing from the login shell's PATH.
 	rr_shell=${SHELL:-/bin/sh}
+	for rr_try in "$rr_shell" "$(PATH=$PATH:/opt/homebrew/bin command -v fish)" zsh bash; do
+		if rr_defines "$rr_try" "$rr_command"; then
+			rr_shell=$rr_try
+			break
+		fi
+	done
 	while :; do
 		rr_status=0
 		# shellcheck disable=SC2016 # The inner shell expands its own arguments.

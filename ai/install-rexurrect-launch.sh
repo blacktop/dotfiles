@@ -1,8 +1,7 @@
 #!/bin/sh
-# Install the launcher from rexurrect plugin 0.4.0 (fd762f8) plus the Codex grant
-# for a linked worktree's Git directories and the dedicated GitHub token for
-# Codex. It reports to Rex only with the hooks of plugin 0.4.0, so switch both
-# together.
+# Install the rexurrect launcher with two additions for Codex: the grant for a
+# linked worktree's Git directories and the dedicated GitHub token. It reports to
+# Rex only with the hooks of plugin 0.4.0, so switch both together.
 set -eu
 script_dir=$(CDPATH='' cd -- "$(dirname "$0")" && pwd)
 destination_root=${1:-$HOME}

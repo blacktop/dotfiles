@@ -115,6 +115,7 @@ class LauncherTests(unittest.TestCase):
             "TMPDIR": str(cls.scratch),
             "XDG_CONFIG_HOME": str(cls.scratch / "config"),
             "XDG_DATA_HOME": str(cls.scratch / "data"),
+            "ZDOTDIR": str(cls.scratch),
         }
 
     def launch(self, *args, changes=None, cwd=None):
@@ -233,8 +234,10 @@ class LauncherTests(unittest.TestCase):
     def test_rex_resumes_through_the_account_wrapper(self):
         home = Path.home()
         resume = [str(self.bin / "rexurrect-launch"), "resume"]
-        for host, command, model, effort, route, args in (
+        # Only fish defines the wrappers, whichever shell you log in with.
+        for shell, host, command, model, effort, route, args in (
             (
+                FISH,
                 "claude",
                 "claude-team",
                 "claude-mythos-5-2",
@@ -243,6 +246,7 @@ class LauncherTests(unittest.TestCase):
                 ["--resume", UUID, "--model", "claude-mythos-5-2", "--effort", "high"],
             ),
             (
+                "/bin/zsh",
                 "codex",
                 "codex-team",
                 "_",
@@ -251,8 +255,10 @@ class LauncherTests(unittest.TestCase):
                 ["--no-daemon", *WRAPPER_ARGS["codex-team"], "resume", UUID],
             ),
         ):
-            with self.subTest(command=command):
-                result, calls = self.run_command([*resume, host, command, UUID, model, effort])
+            with self.subTest(command=command, shell=shell):
+                result, calls = self.run_command(
+                    [*resume, host, command, UUID, model, effort], changes={"SHELL": shell}
+                )
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(
                     calls, [{"program": host, "host": host, "args": args, "route": route}]
