@@ -107,11 +107,12 @@ allowed for now (`command(rex)`). Asking before `run`, `split`, `new`, `do`
 and the other subcommands that start or end processes stopped agents from
 working in Rex, and agy's prefix rules cannot tell a routine use of those
 subcommands from a risky one. Scope `rex` again when agy's rules can. Allow
-rules also cover the rex-pm launcher, `launch-worker.sh`, which opens a worker
+rules also cover two rex-pm scripts: `launch-worker.sh`, which opens a worker
 window only for a launch that passed tmux-pm's account routing and headroom
-checks, and the same tmux-pm entry points Codex's rules allow (lifecycle,
-gates, dispatch, prompt submission and pane launch). Internal lane helpers and
-the guarded-job runner are left out, as they are for Codex. agy matches file rules
+checks, and `notify-pm.sh`, which submits a notice only to an idle agy PM. They
+also cover the tmux-pm entry points Codex's rules allow (lifecycle, gates,
+dispatch, prompt submission and pane launch). Internal lane helpers and the
+guarded-job runner are left out, as they are for Codex. agy matches file rules
 against absolute paths, so the script writes the machine's home in place of
 `${HOME}`. Rules from both sides are kept, and so are the folders each machine
 trusted, which stay out of the repository. A rule the repository drops goes on
@@ -127,11 +128,17 @@ up `docs/.ai/`; the config holds no credentials (its GitHub helpers call `gh`).
 The small commands allowed beside `rex` let a pipeline or chain such as
 `rex capture … | tail -n 20` run without a prompt: `rex` runs outside the
 sandbox, and agy approves such a call only when every command in it is allowed.
-An allowed command runs outside the sandbox without a prompt, where the
-`read_file` denies do not reach, so `tail` and `head` can read a credential file
-unasked; `command(rex)` already allows more than that. As with the shared Git
-guard below, a plain `git worktree remove` runs; a forced one asks here,
-wherever its flag sits.
+Otherwise agy judges the whole line, and it stops to ask before a line messages
+or launches into a Rex session the agent did not start, which holds up an
+unattended PM until someone answers.
+An allowed command runs outside the sandbox without a prompt, where the file
+denies do not reach, so `cat` can read a credential file unasked, and any
+allowed command can overwrite a file through a plain `>`; `command(rex)` already
+allows more than that. Leave out `sed`, `cp`, `mv`, `fd` and `python3`, which
+can overwrite files or run other commands: agy approves their safe uses itself.
+As with the shared Git guard below, a plain `git worktree remove` runs; a forced
+one asks here, wherever its flag sits.
+`git push` is denied, but that rule does not match `git -C DIR push`, which asks.
 
 The same script installs `ai/antigravity/hooks.json` as
 `~/.gemini/config/hooks.json`. Its one hook runs `notify-pane.sh` after every
