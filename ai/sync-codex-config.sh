@@ -1,18 +1,22 @@
 #!/bin/sh
 # Rebuild each installed Codex config from the repository template plus the state
 # Codex and its desktop app write. Everything else in an installed file, such as a
-# legacy sandbox_mode or a notify command, is replaced by the template.
+# legacy sandbox_mode or a notify command, is replaced by the template. Then merge
+# our hooks into each hooks.json, where Rex keeps its own.
 set -eu
 script_dir=$(CDPATH='' cd -- "$(dirname "$0")" && pwd)
 destination_root=${1:-$HOME}
 template="$script_dir/codex/config.toml"
+hooks_template="$script_dir/codex/hooks.json"
+# Handlers this repository installs now or did before; every other one is kept.
+managed_hooks='/\.(agents|codex)/hooks/'
 # Profile-specific model choices and context limits; explicit template values win.
 kept_keys='^(model|review_model|model_reasoning_effort|model_context_window|model_auto_compact_token_limit|service_tier)[[:space:]]*='
 # Tables Codex writes; a header the template also defines is never kept.
 kept_tables='^\[+(projects\.|plugins\.|marketplaces\.|mcp_servers\.|notice[].]|desktop[].]|hooks\.state\.")'
 # Tables the template owns or retired, dropped even though Codex wrote them: MCP
 # servers it renamed or forbids (with subtables), and hook trust for any profile's
-# config.toml, which the template now renders for the current profile only.
+# config.toml, which no longer holds hooks.
 retired_tables='^\[+(mcp_servers\."?(computer-use|ida-pro)"?[].]|hooks\.state\."[^"]*/\.codex[^/"]*/config\.toml:)'
 work=''
 trap '[ -z "$work" ] || rm -rf "$work"' EXIT
@@ -82,15 +86,32 @@ for profile in codex codex-team codex-api; do
 		cat "$work/error" >&2
 		exit 1
 	fi
-	if [ -f "$installed" ] && cmp -s "$work/config.toml" "$installed"; then
-		rm -rf "$work"
-		work=''
-		continue
+	[ ! -s "$directory/hooks.json" ] || cp "$directory/hooks.json" "$work/installed-hooks"
+	[ -f "$work/installed-hooks" ] || echo '{}' >"$work/installed-hooks"
+	if ! sed "s|\${HOME}|$HOME|g" "$hooks_template" |
+		jq -e --arg managed "$managed_hooks" --slurpfile installed "$work/installed-hooks" '
+			.hooks as $ours
+			| $installed[0]
+			| .hooks = ((.hooks // {})
+				| map_values(map(.hooks |= map(select(.command // "" | test($managed) | not)))
+					| map(select(.hooks | length > 0)))
+				| reduce ($ours | to_entries[]) as $event (.;
+					.[$event.key] = $event.value + (.[$event.key] // []))
+				| with_entries(select(.value | length > 0)))
+		' >"$work/hooks.json"; then
+		printf 'Could not merge hooks into %s; the profile was left unchanged\n' "$directory/hooks.json" >&2
+		exit 1
 	fi
-	[ ! -f "$installed" ] || cp -p "$installed" "$installed.bak"
-	chmod 600 "$work/config.toml"
-	mv -f "$work/config.toml" "$installed"
+	chmod 600 "$work/config.toml" "$work/hooks.json"
+	# Hooks go first, so that no moment leaves a profile without them.
+	for file in hooks.json config.toml; do
+		if [ -f "$directory/$file" ]; then
+			! cmp -s "$work/$file" "$directory/$file" || continue
+			cp -p "$directory/$file" "$directory/$file.bak"
+		fi
+		mv -f "$work/$file" "$directory/$file"
+		printf 'Updated %s\n' "$directory/$file"
+	done
 	rm -rf "$work"
 	work=''
-	printf 'Updated %s\n' "$installed"
 done

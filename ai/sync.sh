@@ -34,8 +34,8 @@ done
 # Sync the three Codex profiles from the same source tree.
 for variant in codex codex-team codex-api; do
 	msg "Sync $variant config..."
-	rsync -a --exclude='.DS_Store' --exclude='skills' --exclude='config.toml' --exclude='AGENTS.md' \
-		${codex_rules:+--exclude="$codex_rules"} "$SCRIPT_DIR/codex/" "$HOME/.$variant/"
+	rsync -a --exclude='.DS_Store' --exclude='skills' --exclude='config.toml' --exclude='hooks.json' \
+		--exclude='AGENTS.md' ${codex_rules:+--exclude="$codex_rules"} "$SCRIPT_DIR/codex/" "$HOME/.$variant/"
 	if [ -n "$codex_rules" ]; then
 		rm -f "$HOME/.$variant/rules/default.rules"
 	fi
@@ -43,7 +43,8 @@ for variant in codex codex-team codex-api; do
 	# uses the shared copy in ~/.agents/hooks.
 	"$SCRIPT_DIR/prune-retired.sh" "$SCRIPT_DIR/codex" "$HOME/.$variant"
 done
-# config.toml is rebuilt from the template plus the state Codex itself writes.
+# config.toml is rebuilt from the template plus the state Codex itself writes, and
+# our hooks are merged into hooks.json beside Rex's.
 "$SCRIPT_DIR/sync-codex-config.sh"
 
 msg "Sync Antigravity hooks and settings..."

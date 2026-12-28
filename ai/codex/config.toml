@@ -305,59 +305,27 @@ edit_queued_message = "alt-up"
 prompt_stack_back = "alt-down"
 
 # ── Hooks ────────────────────────────────────────────────────────────────────
-[[hooks.PreToolUse]]
-matcher = "^Bash$"
-
-[[hooks.PreToolUse.hooks]]
-type = "command"
-command = 'bash "${HOME}/.codex/hooks/block-dangerous-command.sh"'
-timeout = 30
-statusMessage = "Checking command policy"
-
-[[hooks.PreToolUse]]
-matcher = "^Bash$"
-
-[[hooks.PreToolUse.hooks]]
-type = "command"
-command = 'bash "${HOME}/.codex/hooks/enforce-package-manager.sh"'
-timeout = 30
-statusMessage = "Checking package manager"
-
-# Post a macOS notification naming the tmux pane behind each spoken alert.
-[[hooks.PostToolUse]]
-matcher = "^mcp__mcp_tts__"
-
-[[hooks.PostToolUse.hooks]]
-type = "command"
-command = 'bash "${HOME}/.agents/hooks/notify-pane.sh" codex'
-timeout = 10
-
-# Tether shows approvals on the Mac or a phone, beside the spoken alerts. It may
-# answer one; the timeout leaves room for its own 300 s.
-[[hooks.PermissionRequest]]
-
-[[hooks.PermissionRequest.hooks]]
-type = "command"
-command = 'bash "${HOME}/.agents/hooks/tether.sh" codex'
-timeout = 340
-
+# The hooks are in hooks.json, because Rex adds its own there and Codex warns when
+# a profile uses both files. ai/sync-codex-config.sh merges the two. Tether may
+# answer an approval; its timeout there leaves room for its own 300 s.
+#
 # Trust only these reviewed definitions. Codex marks a changed command,
 # matcher, timeout, or status message as modified until its hash is refreshed:
 # ask a scratch `codex app-server` for `hooks/list` and copy `currentHash`.
 # ai/sync-codex-config.sh renders the CODEX_HOME placeholder per profile.
-[hooks.state."${CODEX_HOME}/config.toml:pre_tool_use:0:0"]
+[hooks.state."${CODEX_HOME}/hooks.json:pre_tool_use:0:0"]
 enabled = true
 trusted_hash = "sha256:438c5a4b4adbe50960ee7f8d911956f7a4f59db1d19e7975a4def6eb1436ca02"
 
-[hooks.state."${CODEX_HOME}/config.toml:pre_tool_use:1:0"]
+[hooks.state."${CODEX_HOME}/hooks.json:pre_tool_use:1:0"]
 enabled = true
 trusted_hash = "sha256:d15f2f652907d9363037c22c399e0e0347e08ecf9b455e6fa94532d66bafeec2"
 
-[hooks.state."${CODEX_HOME}/config.toml:post_tool_use:0:0"]
+[hooks.state."${CODEX_HOME}/hooks.json:post_tool_use:0:0"]
 enabled = true
 trusted_hash = "sha256:8b2f03c5885e6b0e90042f3e43d8c25668ac3dfa0ec432d42ee2d4b614ba470f"
 
-[hooks.state."${CODEX_HOME}/config.toml:permission_request:0:0"]
+[hooks.state."${CODEX_HOME}/hooks.json:permission_request:0:0"]
 enabled = true
 trusted_hash = "sha256:5dd6e2ffb3a0c0f64a43a4eab1c5ccebb0619e84aaf0e6437e07b4b32c31f858"
 

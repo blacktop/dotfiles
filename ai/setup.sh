@@ -11,6 +11,7 @@ Safe to re-run. Installed settings are merged, not overwritten:
   ~/.claude*/settings.json  repository keys win; profile-only keys survive
   ~/.codex*/config.toml     rebuilt from the template plus the state Codex writes
                             (model, trusted projects, plugins, marketplaces, desktop)
+  ~/.codex*/hooks.json      our hooks merged beside Rex's
 Each changed file keeps its previous version beside it as <name>.bak.
 EOF
 	exit 0

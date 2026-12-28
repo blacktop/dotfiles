@@ -352,7 +352,7 @@ does nothing on a host without the app.
   detached, so it never delays the notification. `touch ~/.agents/notify-mute`
   silences speech in every session and keeps the notifications.
 - `hooks.PostToolUse` on `mcp__mcp-tts__.*` (and the Codex `^mcp__mcp_tts__`
-  hook in `codex/config.toml`) runs `ai/hooks/notify-pane.sh`, so every spoken
+  hook in `codex/hooks.json`) runs `ai/hooks/notify-pane.sh`, so every spoken
   alert also leaves a native Voice notification: title "agent account ·
   project", subtitle the Rex session and tab (`Rex voice · Claude`) or tmux pane
   (`tmux aarch64-rs:3.1 (%52)`), message the spoken text. Voice prefixes the
@@ -580,6 +580,8 @@ the [Rex activity settings](https://www.superlogical.com/rex/docs/reference/mac-
   and desktop settings. Anything else in an installed file is replaced, so a
   setting meant to last belongs in the template. Codex validates the rebuilt file
   before it is installed, and the previous one is kept as `config.toml.bak`.
+  It also merges `ai/codex/hooks.json` into each profile's `hooks.json`, where
+  Rex keeps its own hooks: Codex warns when one profile uses both files.
 
 ```fish
 sh ai/sync-codex-config.sh

@@ -1,0 +1,51 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "^Bash$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${HOME}/.codex/hooks/block-dangerous-command.sh\"",
+            "timeout": 30,
+            "statusMessage": "Checking command policy"
+          }
+        ]
+      },
+      {
+        "matcher": "^Bash$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${HOME}/.codex/hooks/enforce-package-manager.sh\"",
+            "timeout": 30,
+            "statusMessage": "Checking package manager"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "^mcp__mcp_tts__",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${HOME}/.agents/hooks/notify-pane.sh\" codex",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PermissionRequest": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${HOME}/.agents/hooks/tether.sh\" codex",
+            "timeout": 340
+          }
+        ]
+      }
+    ]
+  }
+}
