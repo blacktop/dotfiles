@@ -19,12 +19,10 @@ TOKEN = "stand-in-terminal-token"
 # What each account's wrapper adds before the arguments it was given.
 WRAPPER_ARGS = {
     "codex-team": ["-c", "daybreak=true"],
-    "codex-api": [
-        *("-c", 'model="gpt-6.2-cyber"'),
-        *("-c", 'model_reasoning_effort="high"'),
-        *("-c", "daybreak=true"),
-    ],
+    "codex-api": ["--model", "gpt-6.2-cyber", "-c", "daybreak=true"],
 }
+# What the wrappers add when the conversation or the user names the model.
+RESUME_ARGS = {name: ["-c", "daybreak=true"] for name in WRAPPER_ARGS}
 # One record of the Program Resume Protocol, OSC 7577.
 RECORD = re.compile(
     r"\x1b\]7577;(pid=\d+:time=\d+:argv=([A-Za-z0-9+/=,]+)):mac=([0-9a-f]{64})\x1b\\"
@@ -195,7 +193,13 @@ class LauncherTests(unittest.TestCase):
             ("codex-team", str(Path.home() / ".codex-team")),
             ("codex-api", str(Path.home() / ".codex-api")),
         ):
-            for args in ([], ["resume", UUID, "-m", "astra-cyber-preview", "two words"]):
+            for args, wrapper in (
+                ([], WRAPPER_ARGS.get(harness, [])),
+                (
+                    ["resume", UUID, "-m", "astra-cyber-preview", "two words"],
+                    RESUME_ARGS.get(harness, []),
+                ),
+            ):
                 with self.subTest(harness=harness, args=args):
                     result, calls = self.launch(
                         harness, *args, changes={"RR_TEST_AGENT_STATUS": "7"}
@@ -207,13 +211,29 @@ class LauncherTests(unittest.TestCase):
                             {
                                 "program": "codex",
                                 "host": "codex",
-                                "args": ["--no-daemon", *WRAPPER_ARGS.get(harness, []), *args],
+                                "args": ["--no-daemon", *wrapper, *args],
                                 "route": route,
                             },
                         ],
                     )
                     # Codex restores both itself, so the record names neither.
                     self.assert_resumable("codex", harness, "_", "_")
+
+    def test_codex_api_leaves_a_chosen_or_saved_model_alone(self):
+        # Codex exits 2 when --model is given twice.
+        for args in (
+            ["-m", "astra"],
+            ["--model", "astra"],
+            ["--model=astra"],
+            ["resume", UUID],
+            ["fork", UUID],
+        ):
+            with self.subTest(args=args):
+                result, calls = self.launch("codex-api", *args)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(
+                    calls[0]["args"], ["--no-daemon", *RESUME_ARGS["codex-api"], *args]
+                )
 
     def test_agy_fresh_and_resume_own_the_pane(self):
         for args, model in (
