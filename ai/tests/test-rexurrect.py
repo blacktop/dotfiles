@@ -190,18 +190,12 @@ class LauncherTests(unittest.TestCase):
                 self.assert_resumable("claude", harness, model, effort)
 
     def test_codex_fresh_and_resume_preserve_account_and_status(self):
-        for harness, route, effort in (
-            ("codex", "", "_"),
-            ("codex-team", str(Path.home() / ".codex-team"), "_"),
-            ("codex-api", str(Path.home() / ".codex-api"), "high"),
+        for harness, route in (
+            ("codex", ""),
+            ("codex-team", str(Path.home() / ".codex-team")),
+            ("codex-api", str(Path.home() / ".codex-api")),
         ):
-            for args, model in (
-                ([], "_"),
-                (
-                    ["resume", UUID, "-m", "astra-cyber-preview", "two words"],
-                    "astra-cyber-preview",
-                ),
-            ):
+            for args in ([], ["resume", UUID, "-m", "astra-cyber-preview", "two words"]):
                 with self.subTest(harness=harness, args=args):
                     result, calls = self.launch(
                         harness, *args, changes={"RR_TEST_AGENT_STATUS": "7"}
@@ -218,7 +212,8 @@ class LauncherTests(unittest.TestCase):
                             },
                         ],
                     )
-                    self.assert_resumable("codex", harness, model, effort)
+                    # Codex restores both itself, so the record names neither.
+                    self.assert_resumable("codex", harness, "_", "_")
 
     def test_agy_fresh_and_resume_own_the_pane(self):
         for args, model in (
@@ -245,12 +240,13 @@ class LauncherTests(unittest.TestCase):
                 str(home / ".claude-team"),
                 ["--resume", UUID, "--model", "claude-mythos-5-2", "--effort", "high"],
             ),
+            # A record from an older launcher names both; Codex must get neither.
             (
                 "/bin/zsh",
                 "codex",
                 "codex-team",
-                "_",
-                "_",
+                "astra",
+                "high",
                 str(home / ".codex-team"),
                 ["--no-daemon", *WRAPPER_ARGS["codex-team"], "resume", UUID],
             ),

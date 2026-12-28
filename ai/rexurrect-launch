@@ -103,10 +103,8 @@ if [ "${1-}" = resume ]; then
 	[ "$rr_model" != _ ] || rr_model=
 	[ "$rr_effort" != _ ] || rr_effort=
 	case "$rr_host" in
-	codex)
-		set -- resume "$rr_id" ${rr_model:+-m "$rr_model"} \
-			${rr_effort:+-c "model_reasoning_effort=\"$rr_effort\""}
-		;;
+	# Codex restores the model and effort itself, unless an option names either.
+	codex) set -- resume "$rr_id" ;;
 	claude) set -- --resume "$rr_id" ${rr_model:+--model "$rr_model"} ${rr_effort:+--effort "$rr_effort"} ;;
 	omp) set -- --resume "$rr_id" ;;
 	agy) set -- --conversation "$rr_id" ${rr_model:+--model "$rr_model"} ;;
@@ -279,9 +277,8 @@ if [ "$rr_host" = codex ]; then
 fi
 
 # Hook payloads omit the effort, and Claude's may omit the model, so both come
-# from the launch arguments. Claude uses --model/--effort; Codex uses -m/--model
-# and -c model_reasoning_effort=VALUE. A wrapper can preset RR_MODEL and RR_EFFORT
-# to its account's defaults.
+# from the launch arguments. A wrapper can preset RR_MODEL and RR_EFFORT to its
+# account's defaults.
 rr_model=${RR_MODEL:-}
 rr_effort=${RR_EFFORT:-}
 rr_pending=
@@ -289,29 +286,19 @@ for rr_arg in "$@"; do
 	case "$rr_pending" in
 	model) rr_model=$rr_arg ;;
 	effort) rr_effort=$rr_arg ;;
-	config)
-		case "$rr_arg" in
-		model_reasoning_effort=*)
-			rr_effort=${rr_arg#model_reasoning_effort=}
-			rr_effort=${rr_effort#\"}
-			rr_effort=${rr_effort%\"}
-			;;
-		esac
-		;;
 	esac
 	rr_pending=
 	case "$rr_arg" in
 	--) break ;;
 	--model=*) rr_model=${rr_arg#--model=} ;;
 	--effort=*) rr_effort=${rr_arg#--effort=} ;;
-	--model | -m) rr_pending=model ;;
+	--model) rr_pending=model ;;
 	--effort) rr_pending=effort ;;
-	--config | -c) rr_pending=config ;;
 	esac
 done
-# A resume passes neither to omp, and agy's model IDs name the effort.
+# A resume passes neither to Codex or omp, and agy's model IDs name the effort.
 case "$rr_host" in
-omp) rr_model='' rr_effort='' ;;
+codex | omp) rr_model='' rr_effort='' ;;
 agy) rr_effort='' ;;
 esac
 
