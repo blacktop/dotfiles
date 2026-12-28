@@ -44,12 +44,7 @@ JSON
 sync >"$scratch/output"
 [ "$(grep -c 'hooks.json$' "$scratch/output")" = 3 ]
 
-# Ours come first in every event, so that their positions match the trust entries.
 for name in codex codex-team codex-api; do
-	positions "$scratch/home/.$name/hooks.json" | sort >"$scratch/installed"
-	printf '%s\n' "$ours" | while IFS= read -r line; do
-		grep -qxF -- "$line" "$scratch/installed"
-	done
 	[ "$(stat -f %Lp "$scratch/home/.$name/hooks.json")" = 600 ]
 	[ "$(grep -c "^\[hooks.state.\"$scratch/home/.$name/hooks.json:" "$scratch/home/.$name/config.toml")" = \
 		"$(printf '%s\n' "$ours" | wc -l | tr -d ' ')" ]
@@ -58,12 +53,12 @@ done
 [ "$(positions "$scratch/home/.codex-api/hooks.json" | sort)" = "$ours" ]
 [ "$(positions "$scratch/home/.codex-team/hooks.json" | sort)" = "$ours" ]
 
-# Hooks from other programs stay, and old copies of ours go with their empty groups.
-positions "$hooks" >"$scratch/installed"
-grep -qxF 'SessionStart:0:0 rex hook start' "$scratch/installed"
-grep -qxF 'PreToolUse:2:0 user-hook' "$scratch/installed"
-grep -qxF 'PreToolUse:3:0 shares-our-group' "$scratch/installed"
-[ "$(wc -l <"$scratch/installed" | tr -d ' ')" = 7 ]
+# Ours come first in every event, so that their positions match the trust entries.
+# Hooks from other programs follow, and old copies of ours go with their empty groups.
+others='SessionStart:0:0 rex hook start
+PreToolUse:2:0 user-hook
+PreToolUse:3:0 shares-our-group'
+[ "$(positions "$hooks" | sort)" = "$(printf '%s\n' "$ours" "$others" | sort)" ]
 jq -e '.description == "kept" and (.hooks | has("Stop") | not)' "$hooks" >/dev/null
 
 # A repeat run changes nothing and reports nothing.

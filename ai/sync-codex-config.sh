@@ -86,17 +86,17 @@ for profile in codex codex-team codex-api; do
 		cat "$work/error" >&2
 		exit 1
 	fi
-	[ ! -s "$directory/hooks.json" ] || cp "$directory/hooks.json" "$work/installed-hooks"
-	[ -f "$work/installed-hooks" ] || echo '{}' >"$work/installed-hooks"
+	installed_hooks="$directory/hooks.json"
+	[ -f "$installed_hooks" ] || installed_hooks=/dev/null
 	if ! sed "s|\${HOME}|$HOME|g" "$hooks_template" |
-		jq -e --arg managed "$managed_hooks" --slurpfile installed "$work/installed-hooks" '
+		jq -e --arg managed "$managed_hooks" --slurpfile installed "$installed_hooks" '
 			.hooks as $ours
 			| $installed[0]
 			| .hooks = ((.hooks // {})
-				| map_values(map(.hooks |= map(select(.command // "" | test($managed) | not)))
-					| map(select(.hooks | length > 0)))
+				| map_values(map(.hooks |= map(select(.command // "" | test($managed) | not))
+					| select(.hooks | length > 0)))
 				| reduce ($ours | to_entries[]) as $event (.;
-					.[$event.key] = $event.value + (.[$event.key] // []))
+					.[$event.key] = $event.value + .[$event.key])
 				| with_entries(select(.value | length > 0)))
 		' >"$work/hooks.json"; then
 		printf 'Could not merge hooks into %s; the profile was left unchanged\n' "$directory/hooks.json" >&2
