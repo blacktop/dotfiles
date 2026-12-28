@@ -150,11 +150,14 @@ it. The guard hooks and the dedicated GitHub token that Claude and Codex get do
 not apply to `agy`.
 
 The `agy` fish function runs agy through `rexurrect-launch`, so Rex can resume
-the conversation after a restart. `ai/setup-rexurrect.sh` installs the rexurrect
-plugin into agy once the installed `rexurrect` accepts `--host agy`. agy installs
-a plugin by copying a folder, so the script copies `plugins/rexurrect` from the
-rexurrect checkout beside dotfiles (`../rex-resurrect`, or `$REXURRECT_CHECKOUT`)
-and installs it again whenever agy's copy differs from it.
+the conversation after a restart. Before a resume the launcher waits until
+Google's sign-in server answers, because agy started without a network stays at
+its sign-in screen; Ctrl-C skips the wait. `ai/setup-rexurrect.sh` installs the
+rexurrect plugin into agy once the installed `rexurrect` accepts `--host agy`.
+agy installs a plugin by copying a folder, so the script copies
+`plugins/rexurrect` from the rexurrect checkout beside dotfiles
+(`../rex-resurrect`, or `$REXURRECT_CHECKOUT`) and installs it again whenever
+agy's copy differs from it.
 
 # Agent permissions
 

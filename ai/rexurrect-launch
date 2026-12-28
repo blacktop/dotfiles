@@ -90,6 +90,21 @@ rr_defines() {
 	[ $? -eq 42 ]
 }
 
+# Without a network agy takes you for signed out and stays at its sign-in screen.
+# After a reboot it can start before Wi-Fi is connected, so wait until the server
+# it signs in with answers.
+rr_await_network() {
+	rr_told=
+	# Short tries, not curl's own retries: this shell notices a closed pane only
+	# between commands. Above 125, Ctrl-C stopped curl or there is no curl.
+	until curl -s -o /dev/null --max-time 5 https://oauth2.googleapis.com/ || [ $? -gt 125 ]; do
+		[ -n "$rr_told" ] ||
+			printf 'rexurrect-launch: %s starts when the network is up. Ctrl-C starts it now.\n' "$rr_command" >&2
+		rr_told=1
+		sleep 1 || break
+	done
+}
+
 rr_token=${OSC7577_TOKEN:-}
 unset OSC7577_TOKEN
 
@@ -126,6 +141,7 @@ if [ "${1-}" = resume ]; then
 			break
 		fi
 	done
+	[ "$rr_host" != agy ] || rr_await_network
 	while :; do
 		rr_status=0
 		# shellcheck disable=SC2016 # The inner shell expands its own arguments.
@@ -309,6 +325,8 @@ if [ -z "${RR_PIPE:-}" ]; then
 	else
 		printf 'rexurrect-launch: OSC7577_TOKEN is not set, so Rex cannot resume this conversation\n' >&2
 	fi
+	# rexurrect types this for a stored receipt. It can go when the receipts do.
+	case "$rr_host $* " in "agy "*"--conversation "*) rr_await_network ;; esac
 fi
 
 # Not exec: Rex ties the record to this process, and an agent started by a

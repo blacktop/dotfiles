@@ -50,6 +50,13 @@ if name == "jq":
                        str(Path.home() / ".claude-team/settings.json"))
     print(os.environ[{'.model // ""': "RR_TEST_MODEL", '.effortLevel // ""': "RR_TEST_EFFORT"}[args[1]]])
     sys.exit(0)
+if name == "curl":
+    # The launcher's network check fails as often as the test asks.
+    with open(os.environ["RR_TEST_LOG"], "a+") as stream:
+        stream.seek(0)
+        earlier = stream.read().count('"curl"')
+        stream.write(json.dumps({"program": name}) + "\n")
+    sys.exit(6 if earlier < int(os.environ.get("RR_TEST_OFFLINE", "0")) else 0)
 entry = {"program": name, "args": args, "host": os.environ.get("RR_HOST", "")}
 if name != "agy":
     entry["route"] = os.environ.get("CLAUDE_CONFIG_DIR" if name == "claude" else "CODEX_HOME", "")
@@ -87,7 +94,7 @@ class LauncherTests(unittest.TestCase):
             ["sh", str(ROOT / "ai/install-rexurrect-launch.sh"), str(cls.scratch)], check=True
         )
         cls.bin = cls.scratch / ".local/bin"
-        for name in ("tty", "security", "jq", "claude", "codex", "agy"):
+        for name in ("tty", "security", "jq", "curl", "claude", "codex", "agy"):
             binary = cls.bin / name
             binary.write_text(STUB)
             binary.chmod(0o755)
@@ -236,15 +243,37 @@ class LauncherTests(unittest.TestCase):
                 )
 
     def test_agy_fresh_and_resume_own_the_pane(self):
-        for args, model in (
-            ([], "_"),
-            (["--conversation", UUID, "--model", "gemini-4-neon-high"], "gemini-4-neon-high"),
+        for args, model, checks in (
+            ([], "_", []),
+            (
+                ["--conversation", UUID, "--model", "gemini-4-neon-high"],
+                "gemini-4-neon-high",
+                [{"program": "curl"}],
+            ),
         ):
             with self.subTest(args=args):
                 result, calls = self.launch("agy", *args, changes={"RR_TEST_AGENT_STATUS": "7"})
                 self.assertEqual(result.returncode, 7, result.stderr)
-                self.assertEqual(calls, [{"program": "agy", "host": "agy", "args": args}])
+                self.assertEqual(calls, [*checks, {"program": "agy", "host": "agy", "args": args}])
                 self.assert_resumable("agy", "agy", model, "_")
+
+    def test_agy_resume_waits_once_for_the_network(self):
+        # Without a network agy stays at its sign-in screen.
+        args = ["--conversation", UUID]
+        launcher = str(self.bin / "rexurrect-launch")
+        for command in (
+            [FISH, "-c", "$argv", "agy", *args],
+            [launcher, "resume", "agy", "agy", UUID, "_", "_"],
+        ):
+            with self.subTest(command=command):
+                result, calls = self.run_command(command, changes={"RR_TEST_OFFLINE": "1"})
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stderr.count("agy starts when the network is up"), 1)
+                self.assertEqual(
+                    calls,
+                    [{"program": "curl"}] * 2 + [{"program": "agy", "host": "agy", "args": args}],
+                )
+                self.assert_resumable("agy", "agy", "_", "_")
 
     def test_rex_resumes_through_the_account_wrapper(self):
         home = Path.home()
