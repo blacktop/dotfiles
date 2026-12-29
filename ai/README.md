@@ -110,8 +110,9 @@ working in Rex, and agy's prefix rules cannot tell a routine use of those
 subcommands from a risky one. Scope `rex` again when agy's rules can. Allow
 rules also cover two rex-pm scripts: `launch-worker.sh`, which opens a worker
 window only for a launch that passed tmux-pm's account routing and headroom
-checks, and `notify-pm.sh`, which submits a notice only to an idle agy PM. They
-also cover the tmux-pm entry points Codex's rules allow (lifecycle, gates,
+checks, and `notify-pm.sh`, which submits a notice only to an idle agy PM. The
+read-only `fleet-status.py` is allowed so that the overnight fleet check never
+stops for approval. They also cover the tmux-pm entry points Codex's rules allow (lifecycle, gates,
 dispatch, prompt submission and pane launch). Internal lane helpers and the
 guarded-job runner are left out, as they are for Codex. agy matches file rules
 against absolute paths, so the script writes the machine's home in place of
