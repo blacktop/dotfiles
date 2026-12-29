@@ -1,6 +1,7 @@
 {
   "$schema": "https://antigravity.google/schemas/v1/settings.json",
   "notifications": false,
+  "showFeedbackSurvey": false,
   "agentMode": "auto",
   "enableTerminalSandbox": true,
   "permissions": {
@@ -65,6 +66,7 @@
       "command(git worktree add)",
       "command(git worktree remove)",
       "command(git worktree prune)",
+      "command(regex:git -C .+ worktree (list|add|remove|prune))",
       "command(regex:git -C .+ (status|log|diff|rev-parse|show|verify-commit|ls-files|fetch|commit|merge))",
       "read_file(${HOME}/Developer/Mine/badapple)",
       "read_file(${HOME}/Developer/Mine/blacktop)",
@@ -82,6 +84,8 @@
       "command(git stash clear)",
       "command(regex:git worktree remove (--force|-ff?))",
       "command(regex:git worktree remove .+ (--force|-ff?))",
+      "command(regex:git -C .+ worktree remove (--force|-ff?))",
+      "command(regex:git -C .+ worktree remove .+ (--force|-ff?))",
       "command(regex:git -C .+ push)",
       "command(gh release delete)",
       "command(cargo publish)",

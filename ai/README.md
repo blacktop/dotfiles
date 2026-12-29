@@ -99,7 +99,8 @@ names `gemini-4-neon-xhigh` for its Antigravity reviews.
 `ai/antigravity/settings.json` into `~/.gemini/antigravity-cli/settings.json`.
 It turns off `notifications`, agy's bell and desktop notification at the end of
 every turn as well as at approvals; Rex already shows when agy is blocked. It
-carries rules ported from Claude's
+also turns off `showFeedbackSurvey`: while that banner is up, notices from other
+agents to the pane are held back. It carries rules ported from Claude's
 permissions. Deny rules block destructive commands, `git push`, environment
 dumps, shell-config edits and reads of credential stores; ask rules cover git
 commands that discard work and package publishing. Every `rex` command is
@@ -136,8 +137,8 @@ denies do not reach, so `cat` can read a credential file unasked, and any
 allowed command can overwrite a file through a plain `>`; `command(rex)` already
 allows more than that. Leave out `sed`, `cp`, `mv`, `fd` and `python3`, which
 can overwrite files or run other commands: agy approves their safe uses itself.
-As with the shared Git guard below, a plain `git worktree remove` runs; a forced
-one asks here, wherever its flag sits.
+As with the shared Git guard below, a plain `git worktree remove` runs, with or
+without `-C DIR`; a forced one asks here, wherever its flag sits.
 `git push` is denied, but that rule does not match `git -C DIR push`, which asks.
 
 The same script installs `ai/antigravity/hooks.json` as
