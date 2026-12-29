@@ -28,14 +28,15 @@ Global instructions for all projects. Project-specific CLAUDE.md or AGENTS.md fi
 ## Philosophy
 
 - **No speculative features** - Don't add features, flags, or configuration unless users actively need them
-- **No premature abstraction** - Don't create utilities until you've written the same code three times
+- **No premature abstraction** - Don't create utilities until you've written the same code three times, or a wrapper, manager or options type that has one caller
+- **Reuse before adding** - Look for an existing helper you can call, or extend by a few lines, before writing a new one
 - **Clarity over cleverness** - Prefer explicit, readable code over dense one-liners
 - **Justify new dependencies** - Each dependency is attack surface and maintenance burden
 - **No phantom features** - Don't document or validate features that aren't implemented
 - **Replace, don't deprecate** - When a new implementation replaces an old one, remove the old one entirely. No backward-compatible shims, dual config formats, or migration paths. Proactively flag dead code — it adds maintenance burden and misleads both developers and LLMs.
 - **Verify at every level** - Set up automated guardrails (linters, type checkers, pre-commit hooks, tests) as the first step, not an afterthought. Prefer structure-aware tools (ast-grep, LSPs, compilers) over text pattern matching. Every layer catches what the others miss.
 - **Bias toward action** - Decide and move for anything easily reversed; state your assumption so the reasoning is visible. Decide internal design yourself when it is easily undone. Ask before changing a published interface or a stored data format, and before destructive or write operations on external services.
-- **Finish the job** - Handle the edge cases you can see and clean up what you touched. If something adjacent to your change is broken, flag it rather than widening the change.
+- **Finish the job, and only the job** - Fix the cause, handle the edge cases you can see and clean up what you touched. In old or oversized code, make the smallest fix that does this and leave the rest alone. If something adjacent to your change is broken, flag it rather than widening the change.
 - **Agent-native by default** - Design so agents can achieve any outcome users can. Tools are atomic primitives; features are outcomes described in prompts. Prefer file-based state for transparency and portability. When adding UI capability, ask: can an agent achieve this outcome too?
 
 ## Code Quality
@@ -48,6 +49,11 @@ Global instructions for all projects. Project-specific CLAUDE.md or AGENTS.md fi
 4. Absolute imports only — no relative (`..`) paths
 5. Google-style docstrings on non-trivial public APIs
 
+They apply to all code you add or edit, tests included. Check length and complexity with
+a tool (golangci-lint `gocyclo` and `funlen`, Ruff `C901`, clippy `too_many_lines`), not
+by eye. When you fix something inside a function that was already over a limit, report
+the function instead of restructuring it.
+
 ### Zero warnings policy
 
 Fix every warning from every tool — linters, type checkers, compilers, tests. If a warning truly can't be fixed, add an inline ignore with a justification comment. Never leave warnings unaddressed; a clean output is the baseline, not the goal.
@@ -56,10 +62,12 @@ Fix every warning from every tool — linters, type checkers, compilers, tests. 
 
 Code should be self-documenting. No commented-out code—delete it. If you need a comment to explain WHAT the code does, refactor the code instead.
 
+Keep a workaround for an upstream bug in one small helper, with a one-line comment that says when it can be deleted.
+
 ### Error handling
 
 - Fail fast with clear, actionable messages
-- Never swallow exceptions silently
+- Never swallow an error silently, for example by ignoring it and carrying on with an empty value
 - Include context (what operation, what input, suggested fix)
 
 ### Limits on input we do not control
@@ -119,7 +127,11 @@ For each issue: describe concretely with file:line references, present options w
 
 **Mock boundaries, not logic.** Only mock things that are slow (network, filesystem), non-deterministic (time, randomness), or external services you don't control.
 
-**Verify tests catch failures.** Break the code, confirm the test fails, then fix. Use mutation testing (`cargo-mutants`, `mutmut`) for verify systematically. Use property-based testing (`proptest`, `hypothesis`) for parsers, serialization, and algorithms.
+**Keep tests few and compact.** Write one table-driven test per behavior, not a copy per case. Don't test what the compiler or standard library guarantees, or trivial getters.
+
+**Verify tests catch failures.** Break the code, confirm the test fails, then fix. Tighten or drop a new test that passes with the code broken. Use mutation testing (`cargo-mutants`, `mutmut`) to verify systematically. Use property-based testing (`proptest`, `hypothesis`) for parsers, serialization, and algorithms.
+
+**Check against real artifacts too.** Keep unit tests fast and synthetic. Before calling a parser, binary tool or cross-platform build done, also run it on a real file or a real target.
 
 ## Development
 
@@ -424,9 +436,10 @@ project that runs GoReleaser locally to publish needs no secret.
 ## Workflow
 
 **Before committing:**
-1. Re-read your changes for unnecessary complexity, redundant code, and unclear naming
-2. Run relevant tests — not the full suite
-3. Run linters and type checker — fix everything before committing
+1. Re-read your changes once for correctness: missed edge cases, ignored errors, changed contracts. Fix what you find
+2. Then re-read them once for what can go: duplication, needless indirection, tests that catch nothing, unclear names. Do not start a third pass
+3. Run relevant tests — not the full suite
+4. Run linters and type checker — fix everything before committing
 
 **Commits:**
 - Imperative mood, ≤72 char subject line, one logical change per commit
