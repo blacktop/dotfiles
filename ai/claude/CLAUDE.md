@@ -8,7 +8,22 @@ Global instructions for all projects. Project-specific CLAUDE.md or AGENTS.md fi
 ## Plan Mode
 
 - Keep plans short: only the steps, the files and the decisions.
-- At the end of each plan, give me a list of unresolved questions to answer, if any.
+- At the end of each plan, ask me the unresolved questions, if any.
+
+## Questions for me
+
+- When I have to choose between options, ask with your interactive question tool, not
+  with a list in prose: `ask_question` in agy, `AskUserQuestion` in Claude Code,
+  `request_user_input` in Codex (not its `_async` form, which does not wait for me). A
+  plain yes or no can stay in prose.
+- Ask one decision per question. Put your recommendation first, marked
+  `(Recommended)`. Keep the options short and distinct, and say what each one leads
+  to. Put the facts I need inside the question: the prompt can hide the text above it.
+- Ask in prose when the tool is unavailable, the answer is open-ended, or a skill says
+  to ask in a plain message.
+- Do not open a prompt that nobody will answer. A worker or reviewer reports the
+  decision to its PM, night mode writes it in the night file, and a one-shot run
+  states its assumption.
 
 ## Philosophy
 

@@ -270,6 +270,7 @@ log_user_prompt = false
 [features]
 apps = false                   # No connected ChatGPT Apps
 computer_use = false           # Never launch the Computer Use.app helper (macOS TCC prompts)
+default_mode_request_user_input = true # Real question prompts outside Plan mode (still experimental)
 memories = true                # Persistent agent memories
 network_proxy = false          # Host firewall handles network policy
 prevent_idle_sleep = true      # Keep Mac awake during turns
