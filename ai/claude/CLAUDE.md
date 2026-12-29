@@ -50,9 +50,9 @@ Global instructions for all projects. Project-specific CLAUDE.md or AGENTS.md fi
 5. Google-style docstrings on non-trivial public APIs
 
 They apply to all code you add or edit, tests included. Check length and complexity with
-a tool (golangci-lint `gocyclo` and `funlen`, Ruff `C901`, clippy `too_many_lines`), not
-by eye. When you fix something inside a function that was already over a limit, report
-the function instead of restructuring it.
+a tool set to these limits, because its defaults differ: `gocyclo` and `funlen` for
+Go, Ruff `C901` for Python; for Rust see "Lean code". When you fix something inside a
+function that was already over a limit, report the function instead of restructuring it.
 
 ### Zero warnings policy
 
@@ -306,6 +306,22 @@ Colocated `*.test.ts` files. Supply chain: `pnpm audit --audit-level=moderate` b
 - Enums for state machines, not boolean flags
 - `thiserror` for libraries, `anyhow` for applications
 - `tracing` for logging (`error!`/`warn!`/`info!`/`debug!`), not println
+
+**Lean code:**
+- Skip a trait with one implementor, a generic used with one type, a builder for a few
+  fields, and a macro with two call sites, unless an outside caller or a test fake needs
+  it. A newtype that keeps two values of one primitive type apart is not a needless
+  wrapper.
+- `.ok()`, `let _ =` and `unwrap_or_default()` can hide an error. Use them only where a
+  missing value is a valid result. Otherwise use `?` with context, or record the failure
+  and continue.
+- Write one `#[test]` per behavior that loops over an array of named cases, with the
+  case name in the assertion message. Use `rstest` only where the repo already does.
+- The usual clippy command does not report long functions unless the repo turns that
+  lint on. For the crate you changed, run
+  `cargo clippy -p CRATE --all-targets -- -W clippy::too_many_lines` and act only on
+  functions you changed. Clippy has no dependable complexity lint, so judge that by
+  reading. A flat exhaustive `match` counts as one branch, however many arms it has.
 
 **Current std (Rust 1.100+):**
 - A newer language or std feature is available only at or above the repo's
