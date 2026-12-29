@@ -25,8 +25,9 @@ SEP="${C_MUTED}·${RESET}"
 # Unit separator, not tab: bash collapses runs of whitespace IFS, which would
 # swallow empty fields and shift every value one slot to the left.
 IFS=$'\037' read -r cwd model effort vim_mode agent_name pr_number pr_state \
-    pct five_pct week_pct session_id < <(echo "$input" | jq -r '
+    pct five_pct five_reset week_pct week_reset session_id < <(echo "$input" | jq -r '
       def s(f): (f // "") | tostring;
+      def at(f; format): f | if type == "number" then strflocaltime(format) else "" end;
       [ s(.workspace.current_dir)
       , (if (.model | type) == "object" then (.model.display_name // .model.id // "claude")
          elif (.model | type) == "string" then .model
@@ -38,7 +39,9 @@ IFS=$'\037' read -r cwd model effort vim_mode agent_name pr_number pr_state \
       , s(.pr.review_state)
       , s(.context_window.used_percentage)
       , s(.rate_limits.five_hour.used_percentage)
+      , at(.rate_limits.five_hour.resets_at; "%H:%M")
       , s(.rate_limits.seven_day.used_percentage)
+      , at(.rate_limits.seven_day.resets_at; "%a %H:%M")
       , s(.session_id // .session.id)
       ] | join("\u001f")') || true
 
@@ -179,8 +182,8 @@ fi
 rate_part=""
 if [ -n "$five_pct" ] || [ -n "$week_pct" ]; then
     rate_str=""
-    [ -n "$five_pct" ] && rate_str+="5h:$(printf '%.0f' "$five_pct")%"
-    [ -n "$week_pct" ] && rate_str+="${rate_str:+ }7d:$(printf '%.0f' "$week_pct")%"
+    [ -n "$five_pct" ] && rate_str+="5h:$(printf '%.0f' "$five_pct")%${five_reset:+ (resets $five_reset)}"
+    [ -n "$week_pct" ] && rate_str+="${rate_str:+ }7d:$(printf '%.0f' "$week_pct")%${week_reset:+ (resets $week_reset)}"
     rate_part="${C_MUTED}${rate_str}${RESET}"
 fi
 
