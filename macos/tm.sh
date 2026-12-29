@@ -49,6 +49,7 @@ exclusions=(
     "${HOME}/.codex-team/worktrees"
     "${HOME}/.codex-api/worktrees"
     "${HOME}/.local/share/tmux-pm/worktrees"
+    "${HOME}/.local/share/rex-pm/worktrees"
     "${HOME}/Developer/Github"
     "${HOME}/Developer/SDKs"
     "${HOME}/RE"

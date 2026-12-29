@@ -105,7 +105,7 @@ else
     [ -n "$dir_name" ] && loc_part="${C_BASE}${dir_name}${RESET}"
 fi
 
-# ── context + telemetry (read by the high-tide skill) ─────────────────────────
+# ── context + limits telemetry (read by high-tide and tmux-pm) ─────────────────
 # One file per session, keyed by session_id. A single shared file would be
 # overwritten by whichever pane rendered last, and a reader has no way to tell
 # whose usage it got — a worker at 5% would happily read a PM at 95%.
@@ -132,6 +132,7 @@ if [ -n "$pct" ] && [ -n "$session_id" ]; then
             source: "claude-statusline",
             generated_at: $generated_at,
             context_window: (.context_window // {}),
+            rate_limits: (.rate_limits // null),
             workspace: {
               current_dir: (.workspace.current_dir // null),
               project_dir: (.workspace.project_dir // null),
