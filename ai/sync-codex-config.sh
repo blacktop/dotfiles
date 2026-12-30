@@ -11,7 +11,7 @@ hooks_template="$script_dir/codex/hooks.json"
 # Handlers this repository installs now or did before; every other one is kept.
 managed_hooks='/\.(agents|codex)/hooks/'
 # Profile-specific model choices and context limits; explicit template values win.
-kept_keys='^(model|review_model|model_reasoning_effort|model_context_window|model_auto_compact_token_limit|service_tier)[[:space:]]*='
+kept_keys='^(model|model_reasoning_effort|model_context_window|model_auto_compact_token_limit|service_tier)[[:space:]]*='
 # Tables Codex writes; a header the template also defines is never kept.
 kept_tables='^\[+(projects\.|plugins\.|marketplaces\.|mcp_servers\.|notice[].]|desktop[].]|hooks\.state\.")'
 # Tables the template owns or retired, dropped even though Codex wrote them: MCP
