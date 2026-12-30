@@ -48,7 +48,8 @@ if name == "jq":
     assert args[-1] in (str(Path.home() / ".claude/settings.json"),
                        str(Path.home() / ".claude-ddb/settings.json"),
                        str(Path.home() / ".claude-team/settings.json"))
-    print(os.environ[{'.model // ""': "RR_TEST_MODEL", '.effortLevel // ""': "RR_TEST_EFFORT"}[args[1]]])
+    # The wrapper hides jq's errors, so answer any other key with a value that shows.
+    print(os.environ["RR_TEST_MODEL"] if args[1] == '.model // ""' else "stale")
     sys.exit(0)
 if name == "curl":
     # The launcher's network check fails as often as the test asks.
@@ -112,7 +113,6 @@ class LauncherTests(unittest.TestCase):
             "RR_TEST_TTY": str(cls.terminal),
             "RR_TEST_CONVERSATION": UUID,
             "RR_TEST_MODEL": "claude-fable-5-1",
-            "RR_TEST_EFFORT": "xhigh",
             "RR_TEST_SECRET": "stand-in",
             "REX_BLOCK": "block:" + UUID,
             "OSC7577_TOKEN": TOKEN,
@@ -161,7 +161,8 @@ class LauncherTests(unittest.TestCase):
 
     def test_claude_routing_and_explicit_overrides(self):
         for harness, args, route, model, effort in (
-            ("claude", [], "", "claude-fable-5-1", "xhigh"),
+            # No effort is named, so a resume uses the level saved for the model.
+            ("claude", [], "", "claude-fable-5-1", "_"),
             (
                 "claude-ddb",
                 ["--model", "claude-opus-4-8", "--effort", "high"],
@@ -169,13 +170,13 @@ class LauncherTests(unittest.TestCase):
                 "claude-opus-4-8",
                 "high",
             ),
-            # A fresh launch reports the account's own settings as defaults.
+            # A fresh launch reports the account's own model as the default.
             (
                 "claude-team",
                 [],
                 str(Path.home() / ".claude-team"),
                 "claude-fable-5-1",
-                "xhigh",
+                "_",
             ),
             # What a resume runs keeps its model and effort.
             (

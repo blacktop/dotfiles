@@ -18,7 +18,6 @@ function claude -w claude -d 'Claude Code with its own GitHub token for sandboxe
     if test -n "$rr_harness"; and set -q REX_BLOCK[1]; and test -n "$REX_BLOCK"; and command -sq jq
         set -l rr_config "$HOME/.$rr_harness/settings.json"
         set -fx RR_MODEL (jq -r '.model // ""' "$rr_config" 2>/dev/null)
-        set -fx RR_EFFORT (jq -r '.effortLevel // ""' "$rr_config" 2>/dev/null)
     end
     # gh reads GH_CONFIG_DIR instead of ~/.config/gh, which the sandbox denies; the
     # directory need not exist.
