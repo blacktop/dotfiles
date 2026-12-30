@@ -45,6 +45,7 @@ cat >"$scratch/profiles/.claude-team/settings.json" <<'JSON'
   "alwaysThinkingEnabled": true,
   "includeCoAuthoredBy": false,
   "skipDangerousModePermissionPrompt": true,
+  "skipAutoPermissionPrompt": true,
   "autoUpdatesChannel": "stable",
   "permissions": { "deny": ["Bash(local only)"], "allow": ["Bash(ls *)"] },
   "autoMode": { "allow": ["profile allow"], "environment": ["profile note"] },
@@ -103,7 +104,7 @@ jq --arg home "$HOME" '.sandbox.network.allowUnixSockets[0] = ($home + "/Library
 # into the profile.
 [ "$(value .claude-team '.autoMode')" = \
 	'{"allow":["repo allow"],"soft_deny":["repo soft deny"],"environment":["profile note"]}' ]
-[ "$(value .claude-team 'has("skipDangerousModePermissionPrompt")')" = false ]
+[ "$(value .claude-team 'has("skipDangerousModePermissionPrompt") or has("skipAutoPermissionPrompt")')" = false ]
 [ "$(value .claude-team '.enabledPlugins | keys')" = '["local@market","shared@market"]' ]
 [ "$(value .claude-team 'has("alwaysThinkingEnabled") or has("includeCoAuthoredBy")')" = false ]
 [ "$(value .claude-team 'has("autoUpdatesChannel")')" = false ]

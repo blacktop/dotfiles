@@ -336,6 +336,7 @@ does nothing on a host without the app.
 - `fish/functions/claude.fish` sets `CLAUDE_CODE_AUTO_MODE_SERVER=0` for every
   profile except `claude-team`, so the classifier runs locally (Sonnet by default,
   counted as usage) as it did with telemetry off before Claude Code 2.1.282.
+  Claude Code ignores the variable from 2027-02-16 and uses the server-side check.
   `claude-team` keeps the server-side check, which runs inside its Mythos requests
   at no charge; the local classifier's Sonnet requests would break that account's
   Mythos-only rule. The variable only reaches sessions started from fish.
@@ -383,7 +384,7 @@ does nothing on a host without the app.
   Voice's notification prompt once, and choose Persistent under System
   Settings → Notifications → Voice → Alert Style. Phone push is disabled.
 - `ai/sync-claude-settings.sh` merges this file into each profile. Repository
-  keys win; keys only a profile has (`model`, `effortLevel`) survive.
+  keys win; keys only a profile has (`model`, `modelSettings`) survive.
   `permissions`, `sandbox` and `autoMode` are replaced whole, except
   `autoMode.environment`: Claude Code writes those notes about the projects a
   profile works in, so each profile keeps its own. Hooks

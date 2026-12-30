@@ -140,7 +140,7 @@ else
         if [ -n "$KEY_context7" ]; then
             claude mcp add --scope user context7 \
                 -e CONTEXT7_API_KEY="$KEY_context7" \
-                -- npx -y @upstash/context7-mcp@4.1.1
+                -- npx -y @upstash/context7-mcp@4.9.20
             ok "$variant: context7 (stdio)"
         fi
 
@@ -190,7 +190,7 @@ else
 
     if [ -n "$KEY_context7" ]; then
         agy mcp add -e "CONTEXT7_API_KEY=$KEY_context7" context7 \
-            -- npx -y @upstash/context7-mcp@4.1.1 >/dev/null
+            -- npx -y @upstash/context7-mcp@4.9.20 >/dev/null
         ok "agy: context7 (stdio)"
     fi
 
