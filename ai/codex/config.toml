@@ -341,10 +341,9 @@ command = "/opt/homebrew/bin/ida-mcp"
 command = "/Applications/ChatGPT.app/Contents/Resources/cua_node/bin/node_repl"
 enabled = false
 
+# Hosted and keyless: a local copy costs every session about 190 MB.
 [mcp_servers.context7]
-command = "npx"
-args = ["-y", "@upstash/context7-mcp@4.9.20"]
-env_vars = ["CONTEXT7_API_KEY"]
+url = "https://mcp.context7.com/mcp"
 
 [mcp_servers.mcp_tts]
 command = "/opt/homebrew/bin/mcp-tts"

@@ -226,8 +226,6 @@ fi
 # ── Reminder ─────────────────────────────────────────────────────────────────
 
 LOCALS_LINES=""
-[ -n "$KEY_context7" ] && LOCALS_LINES="$LOCALS_LINES
-    set -gx CONTEXT7_API_KEY (security find-generic-password -a context7 -s $KEYCHAIN_SERVICE -w 2>/dev/null)"
 [ -n "$KEY_elevenlabs" ] && LOCALS_LINES="$LOCALS_LINES
     set -gx ELEVENLABS_API_KEY (security find-generic-password -a elevenlabs -s $KEYCHAIN_SERVICE -w 2>/dev/null)"
 [ -n "$KEY_openai" ] && LOCALS_LINES="$LOCALS_LINES
