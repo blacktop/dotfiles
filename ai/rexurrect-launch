@@ -90,14 +90,19 @@ rr_defines() {
 	[ $? -eq 42 ]
 }
 
-# Without a network agy takes you for signed out and stays at its sign-in screen.
-# After a reboot it can start before Wi-Fi is connected, so wait until the server
-# it signs in with answers.
+# Without a network agy takes you for signed out and stays at its sign-in screen,
+# and Codex exits with an error if you signed in with ChatGPT. After a reboot they
+# can start before Wi-Fi is connected, so wait until their server answers.
 rr_await_network() {
+	case "$rr_host" in
+	agy) rr_url=https://oauth2.googleapis.com/ ;;
+	codex) rr_url=https://chatgpt.com/robots.txt ;;
+	*) return 0 ;;
+	esac
 	rr_told=
 	# Short tries, not curl's own retries: this shell notices a closed pane only
 	# between commands. Above 125, Ctrl-C stopped curl or there is no curl.
-	until curl -s -o /dev/null --max-time 5 https://oauth2.googleapis.com/ || [ $? -gt 125 ]; do
+	until curl -s -o /dev/null --max-time 5 "$rr_url" || [ $? -gt 125 ]; do
 		[ -n "$rr_told" ] ||
 			printf 'rexurrect-launch: %s starts when the network is up. Ctrl-C starts it now.\n' "$rr_command" >&2
 		rr_told=1
@@ -141,7 +146,7 @@ if [ "${1-}" = resume ]; then
 			break
 		fi
 	done
-	[ "$rr_host" != agy ] || rr_await_network
+	rr_await_network
 	while :; do
 		rr_status=0
 		# shellcheck disable=SC2016 # The inner shell expands its own arguments.
@@ -325,8 +330,10 @@ if [ -z "${RR_PIPE:-}" ]; then
 	else
 		printf 'rexurrect-launch: OSC7577_TOKEN is not set, so Rex cannot resume this conversation\n' >&2
 	fi
-	# rexurrect types this for a stored receipt. It can go when the receipts do.
-	case "$rr_host $* " in "agy "*"--conversation "*) rr_await_network ;; esac
+	# rexurrect types these for a stored receipt. They can go when the receipts do.
+	case "$rr_host:$(rr_subcommand "$@"): $* " in
+	"agy:"*" --conversation "* | "codex:resume:"*) rr_await_network ;;
+	esac
 fi
 
 # Not exec: Rex ties the record to this process, and an agent started by a

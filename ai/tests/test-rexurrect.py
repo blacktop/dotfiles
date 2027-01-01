@@ -23,6 +23,11 @@ WRAPPER_ARGS = {
 }
 # What the wrappers add when the conversation or the user names the model.
 RESUME_ARGS = {name: ["-c", "daybreak=true"] for name in WRAPPER_ARGS}
+# The launcher's network check before it resumes each agent.
+CHECKS = {
+    "agy": [{"program": "curl", "url": "https://oauth2.googleapis.com/"}],
+    "codex": [{"program": "curl", "url": "https://chatgpt.com/robots.txt"}],
+}
 # One record of the Program Resume Protocol, OSC 7577.
 RECORD = re.compile(
     r"\x1b\]7577;(pid=\d+:time=\d+:argv=([A-Za-z0-9+/=,]+)):mac=([0-9a-f]{64})\x1b\\"
@@ -56,7 +61,7 @@ if name == "curl":
     with open(os.environ["RR_TEST_LOG"], "a+") as stream:
         stream.seek(0)
         earlier = stream.read().count('"curl"')
-        stream.write(json.dumps({"program": name}) + "\n")
+        stream.write(json.dumps({"program": name, "url": args[-1]}) + "\n")
     sys.exit(6 if earlier < int(os.environ.get("RR_TEST_OFFLINE", "0")) else 0)
 entry = {"program": name, "args": args, "host": os.environ.get("RR_HOST", "")}
 if name != "agy":
@@ -99,6 +104,8 @@ class LauncherTests(unittest.TestCase):
             binary = cls.bin / name
             binary.write_text(STUB)
             binary.chmod(0o755)
+        # The launcher pauses between network checks.
+        (cls.bin / "sleep").symlink_to("/usr/bin/true")
         config = cls.scratch / "config/fish/config.fish"
         config.parent.mkdir(parents=True)
         config.write_text(CONFIG)
@@ -201,11 +208,12 @@ class LauncherTests(unittest.TestCase):
             ("codex-team", str(Path.home() / ".codex-team")),
             ("codex-api", str(Path.home() / ".codex-api")),
         ):
-            for args, wrapper in (
-                ([], WRAPPER_ARGS.get(harness, [])),
+            for args, wrapper, checks in (
+                (["resume the build"], WRAPPER_ARGS.get(harness, []), []),
                 (
                     ["resume", UUID, "-m", "astra-cyber-preview", "two words"],
                     RESUME_ARGS.get(harness, []),
+                    CHECKS["codex"],
                 ),
             ):
                 with self.subTest(harness=harness, args=args):
@@ -216,6 +224,7 @@ class LauncherTests(unittest.TestCase):
                     self.assertEqual(
                         calls,
                         [
+                            *checks,
                             {
                                 "program": "codex",
                                 "host": "codex",
@@ -240,7 +249,7 @@ class LauncherTests(unittest.TestCase):
                 result, calls = self.launch("codex-api", *args)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(
-                    calls[0]["args"], ["--no-daemon", *RESUME_ARGS["codex-api"], *args]
+                    calls[-1]["args"], ["--no-daemon", *RESUME_ARGS["codex-api"], *args]
                 )
 
     def test_agy_fresh_and_resume_own_the_pane(self):
@@ -249,7 +258,7 @@ class LauncherTests(unittest.TestCase):
             (
                 ["--conversation", UUID, "--model", "gemini-4-neon-high"],
                 "gemini-4-neon-high",
-                [{"program": "curl"}],
+                CHECKS["agy"],
             ),
         ):
             with self.subTest(args=args):
@@ -258,23 +267,23 @@ class LauncherTests(unittest.TestCase):
                 self.assertEqual(calls, [*checks, {"program": "agy", "host": "agy", "args": args}])
                 self.assert_resumable("agy", "agy", model, "_")
 
-    def test_agy_resume_waits_once_for_the_network(self):
-        # Without a network agy stays at its sign-in screen.
-        args = ["--conversation", UUID]
-        launcher = str(self.bin / "rexurrect-launch")
-        for command in (
-            [FISH, "-c", "$argv", "agy", *args],
-            [launcher, "resume", "agy", "agy", UUID, "_", "_"],
+    def test_resume_waits_once_for_the_network(self):
+        # Without a network agy stays at its sign-in screen and Codex exits.
+        for host, command, args in (
+            (
+                "agy",
+                ["rexurrect-launch", "resume", "agy", "agy", UUID, "_", "_"],
+                ["--conversation", UUID],
+            ),
+            ("codex", ["codex", "resume", UUID], ["--no-daemon", "resume", UUID]),
         ):
             with self.subTest(command=command):
-                result, calls = self.run_command(command, changes={"RR_TEST_OFFLINE": "1"})
+                result, calls = self.launch(*command, changes={"RR_TEST_OFFLINE": "1"})
                 self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertEqual(result.stderr.count("agy starts when the network is up"), 1)
-                self.assertEqual(
-                    calls,
-                    [{"program": "curl"}] * 2 + [{"program": "agy", "host": "agy", "args": args}],
-                )
-                self.assert_resumable("agy", "agy", "_", "_")
+                self.assertEqual(result.stderr.count(f"{host} starts when the network is up"), 1)
+                self.assertEqual(calls[:-1], CHECKS[host] * 2)
+                self.assertEqual(calls[-1]["args"], args)
+                self.assert_resumable(host, host, "_", "_")
 
     def test_rex_resumes_through_the_account_wrapper(self):
         home = Path.home()
@@ -307,7 +316,11 @@ class LauncherTests(unittest.TestCase):
                 )
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(
-                    calls, [{"program": host, "host": host, "args": args, "route": route}]
+                    calls,
+                    [
+                        *CHECKS.get(host, []),
+                        {"program": host, "host": host, "args": args, "route": route},
+                    ],
                 )
                 self.assert_resumable(host, command, model, effort)
         result, calls = self.run_command([*resume, "vim", "vim", "x", "_", "_"])
@@ -339,7 +352,7 @@ class LauncherTests(unittest.TestCase):
             with self.subTest(harness=harness, args=args):
                 result, calls = self.launch(harness, *args, cwd=lane)
                 self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertEqual(calls[0]["args"], expected)
+                self.assertEqual(calls[-1]["args"], expected)
         result, calls = self.launch("codex", cwd=repo)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(calls[0]["args"], ["--no-daemon"])
@@ -358,9 +371,9 @@ class LauncherTests(unittest.TestCase):
             "codex", "resume", UUID, cwd=lane, changes={"USER": "tester", "RR_TEST_GH_TOKEN": token}
         )
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(calls[0]["args"][:2], ["--no-daemon", "-c"])
-        self.assertNotIn("--add-dir", calls[0]["args"])
-        self.assertIn(f'shell_environment_policy.set.GH_TOKEN="{token}"', calls[0]["args"])
+        self.assertEqual(calls[-1]["args"][:2], ["--no-daemon", "-c"])
+        self.assertNotIn("--add-dir", calls[-1]["args"])
+        self.assertIn(f'shell_environment_policy.set.GH_TOKEN="{token}"', calls[-1]["args"])
 
     def test_codex_sessions_receive_the_dedicated_github_token(self):
         token = "github_pat_11ABC_def456"
@@ -383,7 +396,7 @@ class LauncherTests(unittest.TestCase):
                     harness, *args, changes={"USER": "tester", "RR_TEST_GH_TOKEN": token} | changes
                 )
                 self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertEqual(calls[0]["args"], expected)
+                self.assertEqual(calls[-1]["args"], expected)
                 self.assertEqual(result.stderr, "")
         # A missing or malformed Keychain value never reaches the command line.
         for stored, reason in (("", "no claude-gh-token"), ('x" y', "not a GitHub token")):

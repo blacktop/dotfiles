@@ -469,6 +469,9 @@ the [Rex activity settings](https://www.superlogical.com/rex/docs/reference/mac-
   started in any linked worktree can stage and commit. It skips `codex resume`
   and `codex fork`, which refuse `--add-dir`; a resumed session keeps the
   directories it saved.
+- Before a resume, `rexurrect-launch` waits until chatgpt.com answers, because
+  without a network Codex exits if you signed in with ChatGPT. It cannot tell
+  how you signed in, so `codex-api` waits too. Ctrl-C skips the wait.
 - The opt-in `pm` profile (`codex-pm`) extends `dev` with write access to the
   tmux-pm lane root, `~/.local/share/tmux-pm/worktrees`, so a PM can create,
   check and retire lanes. Workers stay on `dev`: one lane cannot write another.
