@@ -9,6 +9,8 @@
       "command(rex)",
       "command(~/.agents/skills/fleet-check/scripts/fleet-status.py)",
       "command(${HOME}/.agents/skills/fleet-check/scripts/fleet-status.py)",
+      "command(~/.agents/skills/quota-harvest/scripts/quota-watch.py)",
+      "command(${HOME}/.agents/skills/quota-harvest/scripts/quota-watch.py)",
       "command(~/.agents/skills/rex-pm/scripts/launch-worker.sh)",
       "command(${HOME}/.agents/skills/rex-pm/scripts/launch-worker.sh)",
       "command(~/.agents/skills/rex-pm/scripts/notify-pm.sh)",
